@@ -2107,17 +2107,30 @@
         const count = factionCounts[fId];
         const fDef = DATA.getFactionById(fId);
         if (!fDef) return;
-        const tier = count >= 5 ? 5 : count >= 4 ? 4 : count >= 3 ? 3 : 0;
-        const bonusMap =
-          fDef.sizeType === 5
-            ? CONFIG.FACTION_SYNERGY_BONUS_5_UNITS
-            : CONFIG.FACTION_SYNERGY_BONUS_8_UNITS;
+        const isFiveUnit = fDef.sizeType === 5;
+        const thresholds = isFiveUnit
+          ? CONFIG.FACTION_SYNERGY_THRESHOLDS_5_UNITS || [3, 4, 5]
+          : CONFIG.FACTION_SYNERGY_THRESHOLDS_8_UNITS || [3, 5, 8];
+        const bonusMap = isFiveUnit
+          ? CONFIG.FACTION_SYNERGY_BONUS_5_UNITS
+          : CONFIG.FACTION_SYNERGY_BONUS_8_UNITS;
+        let tier = 0;
+        for (let i = thresholds.length - 1; i >= 0; i--) {
+          if (count >= thresholds[i]) {
+            tier = thresholds[i];
+            break;
+          }
+        }
+        const maxTier = thresholds[thresholds.length - 1];
         const statBonus = tier ? bonusMap[tier] || 0 : 0;
-        const hiddenActive = count >= 5;
+        const hiddenActive = count >= maxTier;
         const entry = {
           id: fId,
           name: fDef.name,
           color: fDef.color,
+          sizeType: fDef.sizeType || 8,
+          thresholds,
+          maxTier,
           count,
           tier,
           statBonus,
@@ -3282,34 +3295,64 @@
       });
     },
 
-    // Xây đội hình mẫu hợp lý theo phe cho chế độ Luyện tập (Brief 10 Mục 3.3)
+    // Xây đội hình mẫu đủ 9/9 tướng theo phe cho chế độ Luyện tập (Fix 1 Lỗi 2)
     buildPresetTeamForFaction(factionId) {
       const board = createEmptyBoard();
       const roster = DATA.UNITS.filter((u) => u.faction === factionId);
       if (!roster.length) return board;
 
+      const TARGET_COUNT = CONFIG.MAX_LEVEL || 9;
+      const frontClasses = ['thuan-ve', 'dau-tuong', 'hoa-linh', 'sat-thu'];
       const fourCost = roster.find((u) => u.cost === 4) || roster[roster.length - 1];
-      const frontClasses = ['thuan-ve', 'dau-tuong', 'hoa-linh'];
-      const fronts = roster.filter((u) => u.id !== fourCost.id && frontClasses.includes(u.classId));
-      const backs = roster.filter((u) => u.id !== fourCost.id && !frontClasses.includes(u.classId));
 
-      // Chọn 6 tướng (gồm chỉ huy 4 vàng + tiền tuyến + hàng sau), kích hoạt synergy phe
-      const pickedFront = fronts.slice(0, 3);
-      const pickedBack = backs.slice(0, 2);
+      // 1. Lấy toàn bộ loài thuộc phe này (8 loài với phe 8, 5 loài với phe 5)
       const picked = [];
-      pickedFront.forEach((u) => picked.push({ u, front: true }));
-      pickedBack.forEach((u) => picked.push({ u, front: false }));
-      // Bổ sung cho đủ 5 tướng thường trước khi thêm chỉ huy 4 vàng
-      roster.forEach((u) => {
-        if (picked.length < 5 && u.id !== fourCost.id && !picked.some((p) => p.u.id === u.id)) {
-          picked.push({ u, front: frontClasses.includes(u.classId) });
+      const usedIds = new Set();
+      const sortedRoster = roster.slice().sort((a, b) => b.cost - a.cost);
+      sortedRoster.forEach((u) => {
+        if (picked.length < TARGET_COUNT) {
+          picked.push({
+            u,
+            front: frontClasses.includes(u.classId),
+            isCommander: u.id === fourCost.id,
+          });
+          usedIds.add(u.id);
         }
       });
-      picked.push({ u: fourCost, front: frontClasses.includes(fourCost.classId), isCommander: true });
+
+      // 2. Bổ sung tướng đồng hành (ưu tiên trùng nghề đang có để kích thêm Synergy Nghề) cho đủ 9/9
+      if (picked.length < TARGET_COUNT) {
+        const classCounts = {};
+        picked.forEach((p) => {
+          classCounts[p.u.classId] = (classCounts[p.u.classId] || 0) + 1;
+        });
+        const others = DATA.UNITS.filter((u) => !usedIds.has(u.id)).sort((a, b) => {
+          const ca = classCounts[a.classId] || 0;
+          const cb = classCounts[b.classId] || 0;
+          if (cb !== ca) return cb - ca;
+          return b.cost - a.cost;
+        });
+        for (let i = 0; i < others.length && picked.length < TARGET_COUNT; i++) {
+          const u = others[i];
+          picked.push({
+            u,
+            front: frontClasses.includes(u.classId),
+            isCommander: false,
+          });
+          usedIds.add(u.id);
+          classCounts[u.classId] = (classCounts[u.classId] || 0) + 1;
+        }
+      }
 
       const factionItem = DATA.ITEMS.find((it) => it.type === 'faction' && it.faction === factionId);
-      const frontCols = [3, 5, 4, 2, 6];
-      const backCols = [4, 2, 6, 1, 7];
+      const frontSlots = [
+        [0, 4], [0, 3], [0, 5], [0, 2], [0, 6],
+        [1, 3], [1, 5], [1, 2], [1, 6],
+      ];
+      const backSlots = [
+        [3, 4], [3, 2], [3, 6], [3, 1], [3, 7],
+        [2, 4], [2, 2], [2, 6], [3, 0],
+      ];
       let fIdx = 0;
       let bIdx = 0;
 
@@ -3323,18 +3366,58 @@
         }
         const star = entry.isCommander ? 2 : entry.u.cost >= 3 ? 2 : 1;
         const inst = createUnitInstance(entry.u.id, star, items);
-        if (entry.front) {
-          const col = frontCols[fIdx % frontCols.length];
-          board[0][col] = inst;
-          fIdx++;
-        } else {
-          const col = backCols[bIdx % backCols.length];
-          board[3][col] = inst;
-          bIdx++;
+
+        const slotList = entry.front ? frontSlots : backSlots;
+        let placed = false;
+        while ((entry.front ? fIdx : bIdx) < slotList.length) {
+          const idx = entry.front ? fIdx++ : bIdx++;
+          const [r, c] = slotList[idx];
+          if (!board[r][c]) {
+            board[r][c] = inst;
+            placed = true;
+            break;
+          }
+        }
+        if (!placed) {
+          outer: for (let r = 0; r < CONFIG.BOARD_ROWS_PER_SIDE; r++) {
+            for (let c = 0; c < CONFIG.BOARD_COLS; c++) {
+              if (!board[r][c]) {
+                board[r][c] = inst;
+                break outer;
+              }
+            }
+          }
         }
       });
 
       return board;
+    },
+
+    // Đổi hệ trang bị phe còn nằm trong kho sang món của phe đích (Fix 2 Mục 3)
+    changeFactionItem(actor, invIndex, targetFactionId) {
+      if (this.state.phase !== 'prep') {
+        return { ok: false, message: 'Chỉ được chỉnh hệ trang bị phe ngoài trận (giai đoạn chuẩn bị).' };
+      }
+      if (!actor || !Array.isArray(actor.inventory) || invIndex == null || invIndex < 0 || invIndex >= actor.inventory.length) {
+        return { ok: false, message: 'Không tìm thấy trang bị trong kho.' };
+      }
+      const curId = actor.inventory[invIndex];
+      const curItem = DATA.getItemById(curId);
+      if (!curItem || curItem.type !== 'faction') {
+        return { ok: false, message: 'Chỉ trang bị PHE mới có thể chỉnh hệ.' };
+      }
+      const targetItem = DATA.ITEMS.find((it) => it.type === 'faction' && it.faction === targetFactionId);
+      if (!targetItem) {
+        return { ok: false, message: 'Không tìm thấy trang bị cho phe đã chọn.' };
+      }
+      if (targetItem.id === curItem.id) {
+        return { ok: true, item: targetItem, message: `Trang bị đã thuộc hệ ${DATA.getFactionById(targetFactionId).name}.` };
+      }
+      actor.inventory[invIndex] = targetItem.id;
+      const fac = DATA.getFactionById(targetFactionId);
+      const msg = `Đã chỉnh hệ: ${curItem.name} → ${targetItem.name} (Phe ${fac ? fac.name : targetFactionId})!`;
+      this.state.lastLog = msg;
+      return { ok: true, item: targetItem, message: msg };
     },
 
     getSelectedInstance() {

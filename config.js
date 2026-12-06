@@ -112,17 +112,19 @@
       { minRound: 21, maxRound: Infinity, baseDamage: 10 },
     ],
 
-    // --- Synergy Phe (mốc 3-4-5) ---
-    FACTION_SYNERGY_THRESHOLDS: [3, 4, 5],
+    // --- Synergy Phe (Fix 2 Mục 1: Phe 8 loài mốc 3-5-8, Phe 5 loài mốc 3-4-5) ---
+    FACTION_SYNERGY_THRESHOLDS_8_UNITS: [3, 5, 8],
+    FACTION_SYNERGY_THRESHOLDS_5_UNITS: [3, 4, 5],
+    FACTION_SYNERGY_THRESHOLDS: [3, 5, 8],
     FACTION_SYNERGY_BONUS_8_UNITS: {
       3: 0.10,
-      4: 0.20,
-      5: 0.35, // + mở kích ẩn phe
+      5: 0.20,
+      8: 0.35, // + mở kích ẩn phe ở mốc 8
     },
     FACTION_SYNERGY_BONUS_5_UNITS: {
-      3: 0.15,
-      4: 0.25,
-      5: 0.35, // + mở kích ẩn phe
+      3: 0.10,
+      4: 0.20,
+      5: 0.30, // + mở kích ẩn phe ở mốc 5
     },
 
     // --- Synergy Nghề (mốc 2-3-4) ---
@@ -147,6 +149,20 @@
     // --- Vòng Quái (PvE) ---
     PVE_ROUNDS: [1, 5, 10, 15, 20, 25, 30],
     PVE_BOSS_ROUNDS: [5, 10, 15, 20, 25, 30],
+    // Ánh xạ sprite dự phòng cho Quái/Boss khi chưa có file sprites/<boss-id>.png riêng (Fix 2 Mục 2)
+    PVE_MONSTER_SPRITE_FALLBACK: {
+      'slime-rung-lam': 'tinh-the-con',
+      'nhen-chua-sa-mac': 'nhen-sa-mac',
+      'ran-bien-sau': 'ran-chua-sa-mac',
+      'golem-bang-han': 'golem-han-tinh',
+      'rong-hoang-da': 'hac-long',
+      'quy-hon-mang': 'chua-te-hon-mang',
+      'co-than-lam-vi': 'vua-cu-nhan',
+      'mini-ran': 'ran-ho-mang',
+      'mini-golem': 'nguoi-pha-le',
+      'mini-rong': 'au-long',
+      'mini-quy': 'quy-nho-hon-mang',
+    },
     PVE_WIN_GOLD: 3,
     PVE_BOSS_BONUS_GOLD: 5,
     PVE_MONSTERS: {
@@ -346,6 +362,24 @@
     DAILY_QUESTS_COUNT: 3,
     DAILY_QUEST_POINTS: 10,
     DAILY_ALL_CLEAR_BONUS: 15,
+    // --- Bảng màu giao diện chuẩn game (Fix 1 Lỗi 5 & 6) ---
+    UI_COST_COLORS: {
+      1: '#C0C7D1', // 1 vàng: xám bạc
+      2: '#35C4FF', // 2 vàng: xanh dương
+      3: '#B26BFF', // 3 vàng: tím
+      4: '#FFC93C', // 4 vàng: vàng kim
+    },
+    UI_THEME: {
+      bgStart: '#0B1026',
+      bgEnd: '#102A3D',
+      accentCyan: '#35C4FF',
+      accentGold: '#FFC93C',
+      accentPurple: '#B26BFF',
+      accentGreen: '#3DDC84',
+      accentRed: '#FF5A6E',
+      playerAvatarDefault: 'sprites/e-lan.png',
+    },
+
     AVATAR_FRAMES: [
       { id: 'none', name: 'Mặc định', minPoints: 0, color: '#94a3b8' },
       { id: 'dong', name: 'Khung Đồng', minPoints: 50, color: '#cd7f32' },

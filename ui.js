@@ -201,6 +201,28 @@
     els.questToastContainer = document.getElementById('quest-toast-container');
 
     els.itemTooltip = document.getElementById('item-tooltip');
+
+    // Fix 1 — các phần tử HUD mới, Shop overlay, Synergy detail overlay & Practice chips
+    els.hudPlayerAvatar = document.getElementById('hud-player-avatar');
+    els.playerHpBar = document.getElementById('player-hp-bar');
+    els.enemySectionTitle = document.getElementById('enemy-section-title');
+    els.hudOppCard = document.getElementById('hud-opp-card');
+    els.hudOppAvatar = document.getElementById('hud-opp-avatar');
+    els.hudOppFaction = document.getElementById('hud-opp-faction');
+    els.btnToggleShop = document.getElementById('btn-toggle-shop');
+    els.btnCloseShop = document.getElementById('btn-close-shop');
+    els.shopBtnGold = document.getElementById('shop-btn-gold');
+    els.synergyTrigger = document.getElementById('synergy-trigger');
+    els.synergyDetailPanel = document.getElementById('synergy-detail-panel');
+    els.synergyDetailBody = document.getElementById('synergy-detail-body');
+    els.btnCloseSynergy = document.getElementById('btn-close-synergy');
+    els.pracFactionChips = document.getElementById('prac-faction-chips');
+    els.invFactionBar = document.getElementById('inv-faction-bar');
+    els.btnChangeItemFaction = document.getElementById('btn-change-item-faction');
+    els.factionItemPanel = document.getElementById('faction-item-panel');
+    els.factionItemTitle = document.getElementById('faction-item-title');
+    els.factionItemGrid = document.getElementById('faction-item-grid');
+    els.btnCloseFactionItem = document.getElementById('btn-close-faction-item');
   }
 
   // =========================================================================
@@ -457,7 +479,9 @@
         els.btnSfxToggle.title = isMuted ? 'Mở SFX' : 'Tắt SFX';
       }
       if (els.rngSfxVolume) {
-        els.rngSfxVolume.value = String(isMuted ? 0 : pct);
+        const val = isMuted ? 0 : pct;
+        els.rngSfxVolume.value = String(val);
+        els.rngSfxVolume.style.setProperty('--val', `${val}%`);
       }
       if (els.sfxVolumeLabel) {
         els.sfxVolumeLabel.textContent = isMuted ? 'Tắt' : `${pct}%`;
@@ -494,7 +518,9 @@
   // Tải ảnh theo thứ tự: sprites/<id>.png -> sprites/<id_gach_duoi>.png -> assets/sprites/<id>.png -> placeholder
   function createSpriteOrPlaceholder(unit, container) {
     const faction = DATA.getFactionById(unit.faction);
-    container.style.background = faction ? faction.bgColor : 'rgba(148,163,184,0.16)';
+    if (faction) {
+      container.style.setProperty('--fac-color', faction.color);
+    }
 
     const label = document.createElement('span');
     label.className = 'unit-placeholder-name';
@@ -535,21 +561,51 @@
     container.appendChild(label);
   }
 
+  // Tạo token hiển thị Quái/Boss PvE có sprite thật & hỗ trợ cỡ lớn 2×2 (Fix 2 Mục 2)
+  function getPveSpriteSrc(monsterId) {
+    const map = CONFIG.PVE_MONSTER_SPRITE_FALLBACK || {};
+    const mapped = map[monsterId] || 'chua-te-hon-mang';
+    return `${CONFIG.SPRITE_DIR || 'sprites/'}${mapped}.png`;
+  }
+
+  function createPveMonsterTokenEl(def, opts = {}) {
+    const isBoss = Boolean(def && def.isBoss);
+    const is2x2 = Boolean((def && def.sizeCells === 2) || opts.sizeCells === 2);
+    const tok = document.createElement('div');
+    tok.className = `${opts.isCombat ? 'combat-token ' : ''}pve-token${isBoss ? ' is-boss' : ''}${is2x2 && !opts.isCombat ? ' pve-token-2x2' : ''}`;
+    if (def && def.desc) {
+      tok.title = `${def.name}${is2x2 ? ' (2×2)' : ''} — ${def.desc}`;
+    }
+
+    const img = document.createElement('img');
+    img.className = 'pve-sprite';
+    img.alt = def ? def.name : 'Boss';
+    img.src = getPveSpriteSrc(def ? def.id : '');
+    img.addEventListener('error', () => {
+      img.style.display = 'none';
+    });
+    tok.appendChild(img);
+
+    const lbl = document.createElement('span');
+    lbl.className = 'pve-name-pill';
+    lbl.textContent = `${def ? def.name : 'Quái'}${is2x2 && !opts.isCombat ? ' (2×2)' : ''}`;
+    tok.appendChild(lbl);
+
+    return tok;
+  }
+
   function createUnitTokenEl(inst) {
     const unit = DATA.getUnitById(inst.unitId);
+    const faction = unit ? DATA.getFactionById(unit.faction) : null;
     const token = document.createElement('div');
-    token.className = `unit-token star-${inst.star}`;
+    token.className = `unit-token star-${inst.star} cost-${unit ? unit.cost : 1}`;
+    if (faction) token.style.setProperty('--fac-color', faction.color);
     createSpriteOrPlaceholder(unit, token);
 
     const starBadge = document.createElement('span');
     starBadge.className = 'unit-star-badge';
     starBadge.textContent = '★'.repeat(inst.star);
     token.appendChild(starBadge);
-
-    const costDot = document.createElement('span');
-    costDot.className = 'unit-cost-dot';
-    costDot.textContent = `${unit.cost}v`;
-    token.appendChild(costDot);
 
     if (inst.items && inst.items.length > 0) {
       const itemsRow = document.createElement('div');
@@ -663,7 +719,9 @@
         els.btnBgmToggle.title = isMuted ? 'Mở nhạc nền' : 'Tắt nhạc nền';
       }
       if (els.rngBgmVolume) {
-        els.rngBgmVolume.value = String(isMuted ? 0 : pct);
+        const val = isMuted ? 0 : pct;
+        els.rngBgmVolume.value = String(val);
+        els.rngBgmVolume.style.setProperty('--val', `${val}%`);
       }
       if (els.bgmVolumeLabel) {
         els.bgmVolumeLabel.textContent = isMuted ? 'Tắt' : `${pct}%`;
@@ -678,13 +736,243 @@
     els.statusLog.classList.toggle('is-error', isError);
   }
 
+  // Tính kích thước ô vuông 1:1 cho 2 bàn cờ 9×4 dựa trên chiều cao khung giữa (Fix 1 Lỗi 3)
+  function updateBoardCellSize() {
+    if (!els.boardStage) return;
+    const stageH = els.boardStage.clientHeight;
+    const stageW = els.boardStage.clientWidth;
+    if (stageH < 60 || stageW < 100) return;
+
+    const dividerEl = els.boardStage.querySelector('.board-divider');
+    const dividerH = dividerEl ? dividerEl.offsetHeight : 18;
+    const padY = 12;
+    const padX = 12;
+    const maxByH = Math.floor((stageH - dividerH - padY) / 8);
+    const maxByW = Math.floor((stageW - padX) / 9);
+    const cell = Math.max(22, Math.min(maxByH, maxByW));
+
+    els.boardStage.style.setProperty('--cell-size', `${cell}px`);
+
+    if (els.battleLayer) {
+      const gridW = cell * 9;
+      const gridH = cell * 8 + dividerH;
+      const leftOff = Math.max(0, Math.floor((stageW - gridW) / 2));
+      const topOff = Math.max(0, Math.floor((stageH - gridH) / 2));
+      els.battleLayer.style.left = `${leftOff}px`;
+      els.battleLayer.style.top = `${topOff}px`;
+      els.battleLayer.style.width = `${gridW}px`;
+      els.battleLayer.style.height = `${gridH}px`;
+    }
+  }
+
+  function openShopOverlay() {
+    if (!els.shopSection) return;
+    if (els.synergyDetailPanel) els.synergyDetailPanel.classList.add('hidden');
+    els.shopSection.classList.remove('hidden');
+    if (els.btnToggleShop) els.btnToggleShop.classList.add('is-active');
+    renderShop();
+  }
+
+  function closeShopOverlay() {
+    if (!els.shopSection) return;
+    els.shopSection.classList.add('hidden');
+    if (els.btnToggleShop) els.btnToggleShop.classList.remove('is-active');
+  }
+
+  function toggleShopOverlay() {
+    if (!els.shopSection) return;
+    if (els.shopSection.classList.contains('hidden')) openShopOverlay();
+    else closeShopOverlay();
+  }
+
+  function openSynergyDetail() {
+    if (!els.synergyDetailPanel) return;
+    if (els.shopSection) {
+      els.shopSection.classList.add('hidden');
+      if (els.btnToggleShop) els.btnToggleShop.classList.remove('is-active');
+    }
+    renderSynergyDetailPanel();
+    els.synergyDetailPanel.classList.remove('hidden');
+  }
+
+  function closeSynergyDetail() {
+    if (!els.synergyDetailPanel) return;
+    els.synergyDetailPanel.classList.add('hidden');
+  }
+
+  function openFactionItemPanel() {
+    if (!els.factionItemPanel || !els.factionItemGrid) return;
+    const s = Game.state;
+    const inv = s.player.inventory || [];
+    const idx = s.selectedItemIndex;
+    if (s.phase !== 'prep' || idx == null || !inv[idx]) return;
+    const curItem = DATA.getItemById(inv[idx]);
+    if (!curItem || curItem.type !== 'faction') return;
+
+    closeShopOverlay();
+    closeSynergyDetail();
+    if (els.factionItemTitle) {
+      els.factionItemTitle.textContent = `🔄 CHỈNH HỆ: ${curItem.name}`;
+    }
+
+    els.factionItemGrid.innerHTML = '';
+    Object.values(DATA.FACTIONS).forEach((fac) => {
+      const targetIt = DATA.ITEMS.find((it) => it.type === 'faction' && it.faction === fac.id);
+      if (!targetIt) return;
+      const isCur = targetIt.id === curItem.id;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `faction-item-choice${isCur ? ' is-current' : ''}`;
+      btn.style.setProperty('--fac-color', fac.color);
+      btn.appendChild(createItemIconEl(targetIt.id, 'size-sm'));
+
+      const info = document.createElement('div');
+      info.className = 'faction-item-choice-info';
+      info.innerHTML = `
+        <div class="faction-item-choice-head">
+          <span style="color:${fac.color}">${fac.name}</span>
+          <b>${targetIt.name}</b>
+        </div>
+        <div class="faction-item-choice-stats">${targetIt.statsText} · ${targetIt.passiveName}</div>
+      `;
+      btn.appendChild(info);
+      ItemTooltip.bindElement(btn, targetIt.id);
+
+      btn.addEventListener('click', () => {
+        const res = Game.changeFactionItem(s.player, idx, fac.id);
+        if (res.ok) Sfx.play('loot');
+        showLog(res.message, !res.ok);
+        closeFactionItemPanel();
+        renderAll();
+      });
+      els.factionItemGrid.appendChild(btn);
+    });
+
+    els.factionItemPanel.classList.remove('hidden');
+  }
+
+  function closeFactionItemPanel() {
+    if (els.factionItemPanel) els.factionItemPanel.classList.add('hidden');
+  }
+
+  function renderSynergyDetailPanel() {
+    if (!els.synergyDetailBody) return;
+    const syn = Game.computeSynergies(Game.state.player.board);
+    const factions = syn.factionList || [];
+    const classes = syn.classList || [];
+
+    if (factions.length === 0 && classes.length === 0) {
+      els.synergyDetailBody.innerHTML =
+        '<div class="syn-detail-empty">Chưa có tướng nào trên bàn cờ. Đặt tướng lên sân để xem chi tiết mốc kích hoạt Phe (8 loài: 3·5·8 | 5 loài: 3·4·5) và Nghề (2·3·4).</div>';
+      return;
+    }
+
+    const renderSegs = (count, thresholds) =>
+      `<div class="syn-segs">${thresholds
+        .map((t) => `<span class="syn-seg ${count >= t ? 'is-on' : ''}"></span>`)
+        .join('')}</div>`;
+
+    let html = '';
+    if (factions.length > 0) {
+      html += '<div class="syn-detail-group-title">PHE — 8 loài: mốc 3 · 5 · 8 | 5 loài: mốc 3 · 4 · 5 (đếm loài khác nhau trên bàn)</div>';
+      factions.forEach((f) => {
+        const fDef = DATA.getFactionById(f.id);
+        const isSmall = fDef && fDef.sizeType === 5;
+        const ths = isSmall
+          ? CONFIG.FACTION_SYNERGY_THRESHOLDS_5_UNITS || [3, 4, 5]
+          : CONFIG.FACTION_SYNERGY_THRESHOLDS_8_UNITS || [3, 5, 8];
+        const bMap = isSmall ? CONFIG.FACTION_SYNERGY_BONUS_5_UNITS : CONFIG.FACTION_SYNERGY_BONUS_8_UNITS;
+        const b0 = Math.round((bMap[ths[0]] || 0.1) * 100);
+        const b1 = Math.round((bMap[ths[1]] || 0.2) * 100);
+        const b2 = Math.round((bMap[ths[2]] || (isSmall ? 0.3 : 0.35)) * 100);
+        const hidName = fDef && fDef.hiddenSynergy ? fDef.hiddenSynergy.name : f.hiddenName || '';
+        const hidDesc = fDef && fDef.hiddenSynergy ? fDef.hiddenSynergy.desc : f.hiddenDesc || '';
+        const counterNote =
+          f.id === 'thien-su'
+            ? ' · Khắc phe: ×2 ST qua lại với Hỗn Mang'
+            : f.id === 'hon-mang'
+            ? ' · Khắc phe: ×2 ST qua lại với Thiên Sứ'
+            : '';
+
+        const tierLine = (idx, text) => {
+          const req = ths[idx];
+          const nextReq = ths[idx + 1] || Infinity;
+          const active = f.count >= req;
+          const isCurrent = f.count >= req && f.count < nextReq;
+          return `<div class="syn-tier-line ${active ? 'is-on' : ''}">
+            ${active ? '<span class="syn-check">✓</span>' : '<span class="syn-bullet">○</span>'}
+            <span class="${isCurrent ? 'syn-tier-active-lbl' : ''}">Mốc ${req}${isCurrent ? ' — ĐANG BẬT' : ''}:</span> ${text}
+          </div>`;
+        };
+
+        html += `<div class="syn-detail-card">
+          <div class="syn-detail-card-head">
+            <div class="syn-detail-name-row">
+              <span class="syn-dot" style="background:${f.color};box-shadow:0 0 8px ${f.color}"></span>
+              <b class="syn-detail-name">${f.name}</b>
+              <span class="syn-detail-count">Đang có ${f.count}/${ths[2]} loài</span>
+            </div>
+            ${renderSegs(f.count, ths)}
+          </div>
+          <div class="syn-detail-tiers">
+            ${tierLine(0, `tướng ${f.name} +${b0}% HP và Công${counterNote}`)}
+            ${tierLine(1, `+${b1}% HP và Công`)}
+            ${tierLine(2, `+${b2}% HP và Công · <span class="syn-hidden-tag">KÍCH ẨN "${hidName}"</span> — ${hidDesc}`)}
+          </div>
+        </div>`;
+      });
+    }
+
+    if (classes.length > 0) {
+      html += '<div class="syn-detail-group-title">NGHỀ — mốc 2 · 3 · 4</div>';
+      classes.forEach((c) => {
+        const cDef = DATA.getClassById(c.id);
+        const s2 = cDef && cDef.synergy && cDef.synergy[2] ? cDef.synergy[2].label : '+hiệu ứng mốc 2';
+        const s3 = cDef && cDef.synergy && cDef.synergy[3] ? cDef.synergy[3].label : '+hiệu ứng mốc 3';
+        const s4 = cDef && cDef.synergy && cDef.synergy[4] ? cDef.synergy[4] : null;
+        const hidName = (s4 && s4.hiddenName) || c.hiddenName || '';
+        const hidDesc = (s4 && s4.label) || c.hiddenDesc || '';
+
+        const tierLine = (req, text) => {
+          const active = c.count >= req;
+          const isCurrent =
+            (req === 2 && c.count >= 2 && c.count < 3) ||
+            (req === 3 && c.count >= 3 && c.count < 4) ||
+            (req === 4 && c.count >= 4);
+          return `<div class="syn-tier-line ${active ? 'is-on' : ''}">
+            ${active ? '<span class="syn-check">✓</span>' : '<span class="syn-bullet">○</span>'}
+            <span class="${isCurrent ? 'syn-tier-active-lbl' : ''}">Mốc ${req}${isCurrent ? ' — ĐANG BẬT' : ''}:</span> ${text}
+          </div>`;
+        };
+
+        html += `<div class="syn-detail-card">
+          <div class="syn-detail-card-head">
+            <div class="syn-detail-name-row">
+              <span class="syn-dot" style="background:#B26BFF;box-shadow:0 0 8px #B26BFF"></span>
+              <b class="syn-detail-name">${c.name}</b>
+              <span class="syn-detail-count">Đang có ${c.count} tướng</span>
+            </div>
+            ${renderSegs(c.count, [2, 3, 4])}
+          </div>
+          <div class="syn-detail-tiers">
+            ${tierLine(2, s2)}
+            ${tierLine(3, s3)}
+            ${tierLine(4, `<span class="syn-hidden-tag">KÍCH ẨN "${hidName}"</span> — ${hidDesc}`)}
+          </div>
+        </div>`;
+      });
+    }
+
+    els.synergyDetailBody.innerHTML = html;
+  }
+
   function renderHeader() {
     const s = Game.state;
     const p = s.player;
     const b = s.bot;
+    const is8p = Game.isEightPlayerMode();
 
     if (els.modeBadge) {
-      const is8p = Game.isEightPlayerMode();
       els.modeBadge.textContent = is8p ? '8 người' : 'Đấu đơn';
       els.modeBadge.classList.toggle('is-8p', is8p);
     }
@@ -693,35 +981,71 @@
       els.rankBadge.textContent = Rank.formatLabel();
     }
 
+    if (els.enemySectionTitle) {
+      els.enemySectionTitle.textContent = is8p ? 'ĐỐI THỦ VÒNG NÀY' : 'ĐỐI THỦ';
+    }
+
     const isPve = Game.isPveRound(s.round);
     const isMiniPve = Game.isMiniPveRound(s.round);
     const monster = isPve ? DATA.getPveMonsterByRound(s.round) : null;
     const miniWave = isMiniPve ? DATA.getPveMiniWaveByRound(s.round) : null;
 
+    let oppFactionColor = '#B26BFF';
+    let oppFactionLabel = 'PvP';
+    let oppAvatarSrc = 'sprites/nguoi-thua-ke.png';
+
     if (isPve && monster) {
-      els.roundBadge.textContent = `Vòng ${s.round} • ${monster.isBoss ? 'BOSS' : 'PvE'}: ${monster.name}`;
+      els.roundBadge.textContent = `VÒNG ${s.round} · ${monster.isBoss ? 'BOSS' : 'QUÁI'}`;
       els.roundBadge.classList.add('is-pve');
       els.enemyName.textContent = monster.name;
-      els.enemyBoardLabel.textContent = `Quái Vòng ${s.round}: ${monster.name} (HP ${monster.hp} / Công ${monster.atk})`;
+      els.enemyBoardLabel.textContent = `Quái Vòng ${s.round}: ${monster.name}`;
+      oppFactionLabel = monster.isBoss ? 'Boss' : 'Quái PvE';
+      oppFactionColor = monster.isBoss ? '#FF5A6E' : '#B26BFF';
+      oppAvatarSrc = getPveSpriteSrc(monster.id);
     } else if (isMiniPve && miniWave) {
-      els.roundBadge.textContent = `Vòng ${s.round} • Quái nhỏ: ${miniWave.name}`;
+      els.roundBadge.textContent = `VÒNG ${s.round} · QUÁI`;
       els.roundBadge.classList.add('is-pve');
       els.enemyName.textContent = miniWave.name;
-      els.enemyBoardLabel.textContent = `Quái nhỏ Vòng ${s.round}: ${miniWave.count}× ${miniWave.name} (HP ${miniWave.hp})`;
+      els.enemyBoardLabel.textContent = `Quái nhỏ Vòng ${s.round}: ${miniWave.name}`;
+      oppFactionLabel = 'Quái nhỏ';
+      oppFactionColor = '#B26BFF';
+      oppAvatarSrc = getPveSpriteSrc(miniWave.id);
     } else {
-      els.roundBadge.textContent = `Vòng ${s.round} • PvP`;
+      els.roundBadge.textContent = `VÒNG ${s.round}`;
       els.roundBadge.classList.remove('is-pve');
       els.enemyName.textContent = b.name;
-      els.enemyBoardLabel.textContent =
-        s.phase === 'battle'
-          ? `Đội hình ${b.name} (${Game.getBoardUnitCount(b)} tướng)`
-          : `Đội hình ${b.name} (chỉ hiện khi vào trận)`;
+      els.enemyBoardLabel.textContent = `Đội hình ${b.name}`;
+      const fObj = b.mainFaction && DATA.FACTIONS[b.mainFaction];
+      oppFactionLabel = fObj ? fObj.name : 'Đấu thủ';
+      oppFactionColor = fObj ? fObj.color : '#B26BFF';
+      if (b.avatarUnitId) oppAvatarSrc = `sprites/${b.avatarUnitId}.png`;
+      else if (fObj) {
+        const rep = DATA.UNITS.find((u) => u.faction === fObj.id && u.cost === 4) || DATA.UNITS.find((u) => u.faction === fObj.id);
+        if (rep) oppAvatarSrc = `sprites/${rep.id}.png`;
+      }
+    }
+
+    if (els.hudOppCard) {
+      els.hudOppCard.style.setProperty('--opp-color', oppFactionColor);
+    }
+    if (els.hudOppAvatar && els.hudOppAvatar.getAttribute('src') !== oppAvatarSrc) {
+      els.hudOppAvatar.src = oppAvatarSrc;
+    }
+    if (els.hudOppFaction) {
+      els.hudOppFaction.textContent = oppFactionLabel;
     }
 
     els.playerHp.textContent = `❤ ${p.hp}`;
+    if (els.playerHpBar) {
+      const pct = Math.max(0, Math.min(100, Math.round((p.hp / (CONFIG.START_HP || 100)) * 100)));
+      els.playerHpBar.style.width = `${pct}%`;
+      els.playerHpBar.classList.toggle('is-warn', pct <= 50 && pct > 25);
+      els.playerHpBar.classList.toggle('is-low', pct <= 25);
+    }
     els.playerGold.textContent = `🪙 ${p.gold}`;
+    if (els.shopBtnGold) els.shopBtnGold.textContent = `🪙 ${p.gold}`;
     els.playerInterest.textContent = `+${Game.calculateInterest(p.gold)} lãi`;
-    els.playerLevel.textContent = `Lv.${p.level}`;
+    els.playerLevel.textContent = `CẤP ${p.level}`;
 
     if (p.level >= CONFIG.MAX_LEVEL) {
       els.playerXp.textContent = 'XP MAX';
@@ -730,18 +1054,18 @@
     }
 
     if (p.winStreak > 0) {
-      els.playerStreak.textContent = `Chuỗi thắng: ${p.winStreak}`;
+      els.playerStreak.textContent = `Thắng: ${p.winStreak}`;
     } else if (p.lossStreak > 0) {
-      els.playerStreak.textContent = `Chuỗi thua: ${p.lossStreak}`;
+      els.playerStreak.textContent = `Thua: ${p.lossStreak}`;
     } else {
       els.playerStreak.textContent = 'Chuỗi: 0';
     }
 
-    els.botHp.textContent = `❤ ${b.hp}`;
+    els.botHp.textContent = `❤ ${isPve && monster ? monster.hp : isMiniPve && miniWave ? miniWave.hp : b.hp}`;
     els.botGold.textContent = `🪙 ${b.gold}`;
-    els.botLevel.textContent = `Lv.${b.level}`;
+    els.botLevel.textContent = `Cấp ${b.level}`;
 
-    els.boardCapLabel.textContent = `Sân: ${Game.getBoardUnitCount(p)} / ${p.level}`;
+    els.boardCapLabel.textContent = `Đội ${Game.getBoardUnitCount(p)}/${p.level}`;
   }
 
   function getScoutTarget() {
@@ -761,7 +1085,8 @@
   function renderStandingsPanel() {
     if (!els.standingsPanel || !els.standingsList) return;
     const s = Game.state;
-    if (!Game.isEightPlayerMode()) {
+    const is8p = Game.isEightPlayerMode();
+    if (!is8p) {
       els.standingsPanel.classList.add('hidden');
       if (els.scoutBanner) els.scoutBanner.classList.add('hidden');
       return;
@@ -772,9 +1097,9 @@
     if (els.scoutBanner) {
       if (scoutTarget) {
         const fInfo = scoutTarget.mainFaction && DATA.FACTIONS[scoutTarget.mainFaction];
-        const fTxt = fInfo ? ` • Phe: ${fInfo.name}` : '';
+        const fTxt = fInfo ? ` · ${fInfo.name}` : '';
         els.scoutBanner.classList.remove('hidden');
-        els.scoutBannerText.textContent = `👁️ Đang xem: ${scoutTarget.name} (❤ ${scoutTarget.hp} • Lv.${scoutTarget.level} • 🪙 ${scoutTarget.gold}${fTxt}) — Chỉ xem`;
+        els.scoutBannerText.textContent = `👁️ Đang xem bàn: ${scoutTarget.name} (❤ ${scoutTarget.hp} · Cấp ${scoutTarget.level}${fTxt})`;
       } else {
         els.scoutBanner.classList.add('hidden');
       }
@@ -793,28 +1118,38 @@
       if (entry.isPlayer) row.classList.add('is-player');
       if (!entry.alive) row.classList.add('is-eliminated');
       if (scoutTarget && scoutTarget.id === entry.id) row.classList.add('is-scouting');
-      if (!entry.isPlayer && isPvp && entry.alive && playerOppId === entry.id) {
-        row.classList.add('is-next-opp');
-      }
+      const isCurrentOpp = !entry.isPlayer && isPvp && entry.alive && playerOppId === entry.id;
+      if (isCurrentOpp) row.classList.add('is-next-opp');
 
-      const oppMark =
-        !entry.isPlayer && isPvp && entry.alive && playerOppId === entry.id
-          ? s.player.isGhostOpponent
-            ? ' 👻'
-            : ' ⚔'
-          : '';
-      const statusTxt = entry.alive ? `❤ ${entry.hp}` : `☠ V${entry.eliminatedRound || '?'}`;
+      const medalClass =
+        entry.rank === 1 ? 'medal-1' : entry.rank === 2 ? 'medal-2' : entry.rank === 3 ? 'medal-3' : 'medal-other';
+
+      const participant = Game.getParticipantById(entry.id);
+      const avatarSrc = entry.isPlayer
+        ? (CONFIG.UI_THEME && CONFIG.UI_THEME.playerAvatarDefault) || 'sprites/e-lan.png'
+        : participant && participant.avatarUnitId
+        ? `sprites/${participant.avatarUnitId}.png`
+        : 'sprites/nguoi-thua-ke.png';
+
+      const hpPct = entry.alive ? Math.max(0, Math.min(100, Math.round((entry.hp / (CONFIG.START_HP || 100)) * 100))) : 0;
+      const hpBarClass = hpPct <= 25 ? 'is-low' : hpPct <= 50 ? 'is-warn' : '';
+      const badgeHtml = !entry.alive
+        ? '<span class="standing-tag tag-dead">ĐÃ LOẠI</span>'
+        : isCurrentOpp
+        ? '<span class="standing-tag tag-fight">ĐANG ĐẤU</span>'
+        : '';
 
       row.innerHTML = `
-        <span class="standing-rank">#${entry.rank}</span>
-        <span class="standing-name">${entry.name}${oppMark}</span>
-        <span class="standing-hp ${entry.alive ? '' : 'is-dead'}">${statusTxt}</span>
+        <span class="standing-medal ${medalClass}">${entry.rank}</span>
+        <img class="standing-avatar" src="${avatarSrc}" alt="" onerror="this.style.display='none'" />
+        <span class="standing-name">${entry.name}</span>
+        ${badgeHtml}
+        ${
+          entry.alive
+            ? `<span class="standing-hp-wrap"><span class="standing-hp-track"><span class="standing-hp-fill ${hpBarClass}" style="width:${hpPct}%"></span></span><span class="standing-hp">${entry.hp}</span></span>`
+            : ''
+        }
       `;
-      row.title = entry.isPlayer
-        ? 'Bấm để về bàn của bạn'
-        : entry.alive
-        ? `Bấm để xem đội hình ${entry.name} (${entry.factionName || ''})`
-        : `${entry.name} đã bị loại ở Vòng ${entry.eliminatedRound || '?'}`;
 
       row.addEventListener('click', () => {
         if (!isPrep) return;
@@ -1017,25 +1352,13 @@
           if (monster.sizeCells === 2 && (r === 1 || r === 2) && (c === 3 || c === 4)) {
             enemyCell.classList.add('is-boss-2x2-cell');
             if (r === 1 && c === 3) {
-              const pveEl = document.createElement('div');
-              pveEl.className = 'pve-token is-boss';
-              pveEl.title = `${monster.name} (2×2) — ${monster.desc}`;
-              pveEl.innerHTML = `<span class="unit-placeholder-name">${monster.name} (2×2)</span>`;
-              enemyCell.appendChild(pveEl);
+              enemyCell.appendChild(createPveMonsterTokenEl(monster, { sizeCells: 2 }));
             }
           } else if ((monster.sizeCells || 1) === 1 && r === 2 && c === 4) {
-            const pveEl = document.createElement('div');
-            pveEl.className = `pve-token${monster.isBoss ? ' is-boss' : ''}`;
-            pveEl.title = `${monster.name} — ${monster.desc}`;
-            pveEl.innerHTML = `<span class="unit-placeholder-name">${monster.name}</span>`;
-            enemyCell.appendChild(pveEl);
+            enemyCell.appendChild(createPveMonsterTokenEl(monster));
           }
         } else if (!isScouting && isMiniPve && miniWave && r === 2 && (c === 2 || c === 4 || c === 6)) {
-          const miniEl = document.createElement('div');
-          miniEl.className = 'pve-token';
-          miniEl.title = `${miniWave.name} — HP ${miniWave.hp}, Công ${miniWave.atk}, Giáp ${miniWave.armor}`;
-          miniEl.innerHTML = `<span class="unit-placeholder-name">${miniWave.name}</span>`;
-          enemyCell.appendChild(miniEl);
+          enemyCell.appendChild(createPveMonsterTokenEl(miniWave));
         }
         els.boardEnemy.appendChild(enemyCell);
 
@@ -1169,7 +1492,10 @@
       if (isSelected) slotEl.classList.add('is-selected');
 
       if (inst) {
-        slotEl.classList.add('has-unit');
+        const uDef = DATA.getUnitById(inst.unitId);
+        const fDef = uDef ? DATA.getFactionById(uDef.faction) : null;
+        slotEl.classList.add('has-unit', `cost-${uDef ? uDef.cost : 1}`);
+        if (fDef) slotEl.style.setProperty('--fac-color', fDef.color);
         slotEl.appendChild(createUnitTokenEl(inst));
       }
 
@@ -1264,30 +1590,30 @@
     const inv = s.player.inventory || [];
     const isPrep = s.phase === 'prep';
 
-    els.inventoryCount.textContent = `${inv.length} món`;
+    els.inventoryCount.textContent = `${inv.length} MÓN`;
     els.inventoryGrid.innerHTML = '';
 
-    if (inv.length === 0) {
-      els.inventoryGrid.innerHTML =
-        '<span class="inventory-empty">Chưa có trang bị — thắng vòng Quái/Boss để nhận!</span>';
-      return;
-    }
-
-    inv.forEach((itemId, idx) => {
+    // Luôn hiển thị ít nhất 10 ô (5×2) làm khung chuẩn game; vượt 10 món tự mở rộng và cuộn dọc (không giới hạn!)
+    const totalSlots = Math.max(10, Math.ceil(inv.length / 5) * 5);
+    for (let idx = 0; idx < totalSlots; idx++) {
+      const itemId = inv[idx];
+      if (!itemId) {
+        const emptySlot = document.createElement('div');
+        emptySlot.className = 'inv-slot is-empty';
+        els.inventoryGrid.appendChild(emptySlot);
+        continue;
+      }
       const it = DATA.getItemById(itemId);
-      if (!it) return;
-      const chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className = `item-chip type-${it.type}`;
-      if (s.selectedItemIndex === idx) chip.classList.add('is-selected');
-      chip.appendChild(createItemIconEl(itemId, 'size-sm'));
-      const nameSpan = document.createElement('span');
-      nameSpan.textContent = it.name;
-      chip.appendChild(nameSpan);
-      chip.title = `${it.statsText} | ${it.passiveName}: ${it.passiveDesc}`;
-      ItemTooltip.bindElement(chip, itemId);
+      if (!it) continue;
+      const slot = document.createElement('button');
+      slot.type = 'button';
+      slot.className = `inv-slot item-chip type-${it.type}`;
+      if (s.selectedItemIndex === idx) slot.classList.add('is-selected');
+      slot.appendChild(createItemIconEl(itemId, 'size-md'));
+      slot.title = `${it.name} (${it.statsText})`;
+      ItemTooltip.bindElement(slot, itemId);
 
-      chip.addEventListener('click', () => {
+      slot.addEventListener('click', () => {
         if (!isPrep) {
           showLog('Chỉ được gắn/tháo trang bị ngoài trận (giai đoạn chuẩn bị).', true);
           return;
@@ -1301,8 +1627,17 @@
         renderAll();
       });
 
-      els.inventoryGrid.appendChild(chip);
-    });
+      els.inventoryGrid.appendChild(slot);
+    }
+
+    // Hiện nút "Chỉnh hệ đồ phe" nếu đang chọn 1 trang bị phe còn trong kho (Fix 2 Mục 3)
+    if (els.invFactionBar) {
+      const selIt =
+        isPrep && s.selectedItemIndex != null && inv[s.selectedItemIndex]
+          ? DATA.getItemById(inv[s.selectedItemIndex])
+          : null;
+      els.invFactionBar.classList.toggle('hidden', !(selIt && selIt.type === 'faction'));
+    }
   }
 
   function renderInspector() {
@@ -1438,11 +1773,12 @@
     els.btnReroll.disabled = isOver || p.gold < CONFIG.REROLL_COST;
     els.btnBuyXp.disabled = isOver || p.level >= CONFIG.MAX_LEVEL || p.gold < CONFIG.BUY_XP_COST;
     els.btnFight.disabled = isBattle || isOver || Boolean(s.pendingItemPick);
-    els.btnFight.textContent = isBattle ? 'Đang đấu...' : s.pendingItemPick ? 'Chọn đồ...' : 'Đấu';
+    els.btnFight.textContent = isBattle ? '⚔ ĐANG ĐẤU...' : s.pendingItemPick ? '🎁 CHỌN ĐỒ...' : '⚔ ĐẤU';
 
     if (els.btnPause) {
       els.btnPause.disabled = !isBattle;
-      els.btnPause.textContent = Battle.paused ? 'Tiếp tục' : 'Tạm dừng';
+      els.btnPause.textContent = Battle.paused ? '▶' : '⏸';
+      els.btnPause.title = Battle.paused ? 'Tiếp tục trận' : 'Tạm dừng trận';
       els.btnPause.classList.toggle('is-active', isBattle && Battle.paused);
     }
     if (els.btnSkip) {
@@ -1517,6 +1853,7 @@
       const poolLeft = Game.state.pool[unit.id] || 0;
 
       card.classList.add(`cost-${unit.cost}`);
+      if (faction) card.style.setProperty('--fac-color', faction.color);
       if (p.gold < unit.cost) card.classList.add('cannot-afford');
 
       const avatar = document.createElement('div');
@@ -1545,7 +1882,7 @@
 
       const footerEl = document.createElement('div');
       footerEl.className = 'shop-card-footer';
-      footerEl.innerHTML = `<span class="shop-price">🪙 ${unit.cost}</span><span class="shop-pool-left">x${poolLeft}</span>`;
+      footerEl.innerHTML = `<span class="shop-pool-left">×${poolLeft}</span><span class="shop-price coin-chip">🪙 ${unit.cost}</span>`;
 
       card.appendChild(avatar);
       card.appendChild(nameEl);
@@ -1588,10 +1925,12 @@
       }
     `;
 
-    const token = document.createElement('div');
+    let token = document.createElement('div');
     if (u.isPveMonster) {
-      token.className = `combat-token pve-token${u.isBoss ? ' is-boss' : ''}`;
-      token.innerHTML = `<span class="unit-placeholder-name">${u.name}</span>`;
+      token = createPveMonsterTokenEl(
+        { id: u.unitId, name: u.name, isBoss: u.isBoss, sizeCells: u.sizeCells },
+        { isCombat: true, sizeCells: u.sizeCells }
+      );
     } else if (u.isTurret) {
       token.className = 'combat-token';
       token.style.background = 'rgba(56, 189, 248, 0.25)';
@@ -2262,77 +2601,33 @@
     els.synergyList.innerHTML = '';
 
     if (syn.factionList.length === 0 && syn.classList.length === 0) {
-      els.synergyList.innerHTML = '<span class="synergy-empty">Đặt tướng lên sân để kích Synergy Phe (3-4-5) & Nghề (2-3-4)</span>';
+      els.synergyList.innerHTML = '<span class="synergy-empty">Đặt tướng lên sân để kích hoạt</span>';
       return;
     }
 
-    // Phe (3-4-5, mốc 5 mới hiện kích ẩn)
-    syn.factionList.forEach((f) => {
-      const chip = document.createElement('button');
-      chip.type = 'button';
+    // Hiển thị dạng chip gọn 2 cột (chấm màu phe + tên + số mốc màu gold) — chạm mở panel chi tiết
+    syn.factionList.slice(0, 4).forEach((f) => {
+      const chip = document.createElement('div');
       chip.className = 'syn-chip';
       if (f.hiddenActive) chip.classList.add('is-hidden-unlocked');
       else if (f.tier > 0) chip.classList.add('is-active');
-
-      const nextCap = f.count < 3 ? 3 : f.count < 4 ? 4 : 5;
-      const bonusTxt = f.statBonus > 0 ? ` +${Math.round(f.statBonus * 100)}%` : '';
-      const hiddenTxt = f.hiddenActive ? ` ★ ${f.hiddenName}` : '';
-      const counterNote =
-        f.id === 'thien-su'
-          ? ' • Khắc phe: ×2 ST qua lại với Hỗn Mang.'
-          : f.id === 'hon-mang'
-          ? ' • Khắc phe: ×2 ST qua lại với Thiên Sứ.'
-          : '';
-      chip.innerHTML = `<span style="color:${f.color}">●</span> ${f.name} ${f.count}/${nextCap}${bonusTxt}${hiddenTxt}`;
-      if (f.tier > 0 && !f.hiddenActive) {
-        chip.style.borderColor = f.color;
-      }
-
-      chip.addEventListener('click', () => {
-        if (f.hiddenActive) {
-          showLog(
-            `Phe ${f.name} (${f.count}/5): +${Math.round(f.statBonus * 100)}% HP/Công • KÍCH ẨN [${f.hiddenName}]: ${f.hiddenDesc}${counterNote}`
-          );
-        } else {
-          const fDef = DATA.getFactionById(f.id);
-          const tiersTxt =
-            fDef && fDef.sizeType === 5
-              ? 'Phe 5 loài — Mốc 3 (+15%) · Mốc 4 (+25%) · Mốc 5 (+35% + Kích ẩn bí mật).'
-              : 'Phe 8 loài — Mốc 3 (+10%) · Mốc 4 (+20%) · Mốc 5 (+35% + Kích ẩn bí mật).';
-          showLog(`Phe ${f.name} (${f.count}/5): ${tiersTxt}${counterNote}`);
-        }
-      });
-
+      const maxCap = f.maxTier || (f.sizeType === 5 ? 5 : 8);
+      chip.innerHTML = `<span class="syn-chip-dot" style="background:${f.color}"></span><span class="syn-chip-name">${f.name}</span><span class="syn-chip-num">${f.count}/${maxCap}</span>`;
       els.synergyList.appendChild(chip);
     });
 
-    // Nghề (2-3-4, mốc 4 mới hiện kích ẩn)
-    syn.classList.forEach((c) => {
-      const cDef = DATA.getClassById(c.id);
-      const chip = document.createElement('button');
-      chip.type = 'button';
+    syn.classList.slice(0, 4).forEach((c) => {
+      const chip = document.createElement('div');
       chip.className = 'syn-chip';
       if (c.hiddenActive) chip.classList.add('is-hidden-unlocked');
       else if (c.tier > 0) chip.classList.add('is-active');
-
-      const nextCap = c.count < 2 ? 2 : c.count < 3 ? 3 : 4;
-      const hiddenTxt = c.hiddenActive ? ` ★ ${c.hiddenName}` : '';
-      chip.textContent = `${c.name} ${c.count}/${nextCap}${hiddenTxt}`;
-
-      chip.addEventListener('click', () => {
-        if (c.hiddenActive) {
-          showLog(
-            `Nghề ${c.name} (${c.count}/4): ${cDef.synergy[3].label} • KÍCH ẨN [${c.hiddenName}]: ${c.hiddenDesc}`
-          );
-        } else {
-          showLog(
-            `Nghề ${c.name} (${c.count}/4): Mốc 2 (${cDef.synergy[2].label}) · Mốc 3 (${cDef.synergy[3].label}) · Mốc 4 (Kích ẩn bí mật).`
-          );
-        }
-      });
-
+      chip.innerHTML = `<span class="syn-chip-dot" style="background:#B26BFF"></span><span class="syn-chip-name">${c.name}</span><span class="syn-chip-num">${c.count}/4</span>`;
       els.synergyList.appendChild(chip);
     });
+
+    if (els.synergyDetailPanel && !els.synergyDetailPanel.classList.contains('hidden')) {
+      renderSynergyDetailPanel();
+    }
   }
 
   function renderAll() {
@@ -2346,6 +2641,7 @@
     renderControls();
     renderShop();
     renderLootModal();
+    updateBoardCellSize();
   }
 
   function renderHistoryModal() {
@@ -2515,7 +2811,73 @@
 
     els.btnFight.addEventListener('click', () => {
       Sfx.play('click');
+      closeShopOverlay();
+      closeSynergyDetail();
+      closeFactionItemPanel();
       startBattleFlow();
+    });
+
+    if (els.btnChangeItemFaction) {
+      els.btnChangeItemFaction.addEventListener('click', () => {
+        Sfx.play('click');
+        openFactionItemPanel();
+      });
+    }
+    if (els.btnCloseFactionItem) {
+      els.btnCloseFactionItem.addEventListener('click', () => {
+        Sfx.play('click');
+        closeFactionItemPanel();
+      });
+    }
+    if (els.factionItemPanel) {
+      els.factionItemPanel.addEventListener('click', (e) => {
+        if (e.target === els.factionItemPanel) closeFactionItemPanel();
+      });
+    }
+
+    // Mở/đóng Panel Cửa hàng & Chi tiết Kích hoạt đè lên khung bàn cờ (Fix 1 Lỗi 3 & 6)
+    if (els.btnToggleShop) {
+      els.btnToggleShop.addEventListener('click', () => {
+        Sfx.play('click');
+        toggleShopOverlay();
+      });
+    }
+    if (els.btnCloseShop) {
+      els.btnCloseShop.addEventListener('click', () => {
+        Sfx.play('click');
+        closeShopOverlay();
+      });
+    }
+    if (els.shopSection) {
+      els.shopSection.addEventListener('click', (e) => {
+        if (e.target === els.shopSection) closeShopOverlay();
+      });
+    }
+    if (els.synergyTrigger) {
+      els.synergyTrigger.addEventListener('click', () => {
+        Sfx.play('click');
+        openSynergyDetail();
+      });
+      els.synergyTrigger.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openSynergyDetail();
+        }
+      });
+    }
+    if (els.btnCloseSynergy) {
+      els.btnCloseSynergy.addEventListener('click', () => {
+        Sfx.play('click');
+        closeSynergyDetail();
+      });
+    }
+    if (els.synergyDetailPanel) {
+      els.synergyDetailPanel.addEventListener('click', (e) => {
+        if (e.target === els.synergyDetailPanel) closeSynergyDetail();
+      });
+    }
+    global.addEventListener('resize', () => {
+      updateBoardCellSize();
     });
 
     // Tiện ích tốc độ ×1/×2/×4, Tạm dừng, Bỏ qua trận, Bật/tắt số bay
@@ -2643,11 +3005,11 @@
               ${list
                 .map((u) => {
                   const cls = DATA.getClassById(u.classId);
-                  return `<div class="codex-unit-card">
+                  return `<div class="codex-unit-card cost-${u.cost}" style="--fac-color:${f.color}">
                     <img class="codex-unit-img" src="sprites/${u.id}.png" alt="${u.name}" onerror="this.style.display='none'" />
                     <div class="codex-unit-info">
-                      <div class="codex-unit-name">${u.name} <span class="shop-price">${u.cost}v</span></div>
-                      <div class="codex-unit-meta">${cls ? cls.name : u.classId} • ${u.skillName}</div>
+                      <div class="codex-unit-name">${u.name} <span class="shop-price coin-chip">🪙 ${u.cost}</span></div>
+                      <div class="codex-unit-meta"><span style="color:${f.color}">${f.name}</span> · ${cls ? cls.name : u.classId} • ${u.skillName}</div>
                     </div>
                   </div>`;
                 })
@@ -2694,6 +3056,8 @@
       if (els.startModal) els.startModal.classList.add('hidden');
       if (els.modeModal) els.modeModal.classList.add('hidden');
       if (els.lobbyModal) els.lobbyModal.classList.add('hidden');
+      closeShopOverlay();
+      closeSynergyDetail();
       const targetMode = mode || (Game.state && Game.state.mode) || CONFIG.MODE_1V1;
       const opts = Object.assign(
         { preferredFaction: selectedPreferredFaction },
@@ -2703,6 +3067,7 @@
       pendingLobbyRoster = null;
       showLog(Game.state.lastLog, false);
       renderAll();
+      requestAnimationFrame(updateBoardCellSize);
     };
 
     const showQuestToast = ({ title, subtitle }) => {
@@ -2722,19 +3087,21 @@
       if (els.startRankBadge) els.startRankBadge.textContent = lbl;
       if (els.modeRankBadge) els.modeRankBadge.textContent = lbl;
       if (els.homePlayerName) els.homePlayerName.textContent = CONFIG.PLAYER_DISPLAY_NAME || 'Nghĩa';
+      const defaultAvatar = (CONFIG.UI_THEME && CONFIG.UI_THEME.playerAvatarDefault) || 'sprites/e-lan.png';
       if (Quests) {
         const frame = Quests.getSelectedFrame();
         const title = Quests.getState().selectedTitle;
         if (els.homePlayerAvatar) {
+          els.homePlayerAvatar.src = defaultAvatar;
           els.homePlayerAvatar.className = `player-avatar-img frame-${frame.id}`;
         }
+        if (els.hudPlayerAvatar) {
+          els.hudPlayerAvatar.src = defaultAvatar;
+          els.hudPlayerAvatar.className = `hud-avatar-img frame-${frame.id}`;
+        }
         if (els.homePlayerTitle) {
-          if (title) {
-            els.homePlayerTitle.textContent = title;
-            els.homePlayerTitle.classList.remove('hidden');
-          } else {
-            els.homePlayerTitle.classList.add('hidden');
-          }
+          els.homePlayerTitle.textContent = `Danh hiệu: ${title || '—'}`;
+          els.homePlayerTitle.classList.remove('hidden');
         }
       }
     };
@@ -2867,7 +3234,7 @@
           isPlayer: true,
           name: CONFIG.PLAYER_DISPLAY_NAME || 'Nghĩa',
           rankLabel: Rank ? Rank.formatLabel() : '',
-          avatarSrc: 'assets/images/start-bg.jpg',
+          avatarSrc: (CONFIG.UI_THEME && CONFIG.UI_THEME.playerAvatarDefault) || 'sprites/e-lan.png',
         };
         const ordered = [];
         for (let i = 0; i < 3; i++) ordered.push({ isPlayer: false, botIdx: i, data: pendingLobbyRoster[i] });
@@ -2978,31 +3345,41 @@
         return;
       }
       const u = DATA.getUnitById(inst.unitId);
+      const f = u ? DATA.getFactionById(u.faction) : null;
       const items = inst.items || [];
       els.pracUnitEditor.classList.remove('hidden');
       els.pracUnitEditor.innerHTML = `
         <div class="prac-ed-head">
-          <b>${u ? u.name : inst.unitId} (${inst.star}★)</b>
+          <div class="prac-ed-title">
+            <img class="prac-ed-sprite" src="sprites/${inst.unitId}.png" alt="" onerror="this.style.display='none'" />
+            <div>
+              <b style="color:${f ? f.color : '#fff'}">${u ? u.name : inst.unitId}</b>
+              <span class="prac-ed-star-txt">${'★'.repeat(inst.star)}</span>
+              <span class="prac-ed-side-tag">${sel.side === 'player' ? 'Đội mình' : 'Đội địch'}</span>
+            </div>
+          </div>
           <div class="prac-ed-stars">
-            <button type="button" class="btn-qol ${inst.star === 1 ? 'is-active' : ''}" data-pstar="1">1★</button>
-            <button type="button" class="btn-qol ${inst.star === 2 ? 'is-active' : ''}" data-pstar="2">2★</button>
-            <button type="button" class="btn-qol ${inst.star === 3 ? 'is-active' : ''}" data-pstar="3">3★</button>
-            <button type="button" class="btn-qol btn-qol-warn" id="btn-prac-del-unit">Xoá</button>
+            <button type="button" class="gbtn gbtn-secondary gbtn-xs ${inst.star === 1 ? 'is-active' : ''}" data-pstar="1">1★</button>
+            <button type="button" class="gbtn gbtn-secondary gbtn-xs ${inst.star === 2 ? 'is-active' : ''}" data-pstar="2">2★</button>
+            <button type="button" class="gbtn gbtn-secondary gbtn-xs ${inst.star === 3 ? 'is-active' : ''}" data-pstar="3">3★</button>
+            <button type="button" class="gbtn gbtn-danger gbtn-xs" id="btn-prac-del-unit">Xoá</button>
+            <button type="button" class="gbtn gbtn-secondary gbtn-xs" id="btn-prac-close-ed" title="Đóng">✕</button>
           </div>
         </div>
         <div class="prac-ed-items-row">
-          <span>Đồ đang đeo (${items.length}/3 — bấm để tháo):</span>
+          <span class="prac-ed-lbl">Đang đeo (${items.length}/3 — chạm để tháo):</span>
           <div id="prac-equipped-list" class="prac-equipped-list"></div>
         </div>
-        <div class="prac-ed-add-row">
-          <select id="sel-prac-add-item" class="prac-select"></select>
-          <button type="button" class="btn-qol" id="btn-prac-add-item" ${items.length >= 3 ? 'disabled' : ''}>+ Gắn đồ</button>
+        <div class="prac-ed-item-picker-wrap">
+          <span class="prac-ed-lbl">Chạm món bên dưới để gắn nhanh (25 trang bị):</span>
+          <div id="prac-item-icon-grid" class="prac-item-icon-grid"></div>
         </div>
       `;
 
       els.pracUnitEditor.querySelectorAll('[data-pstar]').forEach((btn) => {
         btn.addEventListener('click', () => {
           inst.star = Number(btn.dataset.pstar) || 1;
+          Sfx.play('click');
           renderPracticeModal();
         });
       });
@@ -3011,37 +3388,56 @@
         delBtn.addEventListener('click', () => {
           board[sel.row][sel.col] = null;
           practiceState.selectedLoc = null;
+          Sfx.play('sell');
+          renderPracticeModal();
+        });
+      }
+      const closeEdBtn = els.pracUnitEditor.querySelector('#btn-prac-close-ed');
+      if (closeEdBtn) {
+        closeEdBtn.addEventListener('click', () => {
+          practiceState.selectedLoc = null;
           renderPracticeModal();
         });
       }
       const eqList = els.pracUnitEditor.querySelector('#prac-equipped-list');
-      items.forEach((itId, idx) => {
-        const chip = document.createElement('button');
-        chip.type = 'button';
-        chip.className = 'btn-qol';
-        const it = DATA.getItemById(itId);
-        chip.textContent = `${it ? it.name : itId} ×`;
-        ItemTooltip.bindElement(chip, itId);
-        chip.addEventListener('click', () => {
-          inst.items.splice(idx, 1);
-          renderPracticeModal();
-        });
-        eqList.appendChild(chip);
-      });
-      const selItem = els.pracUnitEditor.querySelector('#sel-prac-add-item');
-      DATA.ITEMS.forEach((it) => {
-        const opt = document.createElement('option');
-        opt.value = it.id;
-        opt.textContent = `${it.name} (${it.statsText})`;
-        selItem.appendChild(opt);
-      });
-      const addBtn = els.pracUnitEditor.querySelector('#btn-prac-add-item');
-      if (addBtn) {
-        addBtn.addEventListener('click', () => {
-          if (inst.items.length < 3 && selItem.value) {
-            inst.items.push(selItem.value);
+      if (items.length === 0) {
+        eqList.innerHTML = '<span class="prac-ed-empty">Chưa đeo món nào</span>';
+      } else {
+        items.forEach((itId, idx) => {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'prac-eq-chip';
+          const it = DATA.getItemById(itId);
+          chip.appendChild(createItemIconEl(itId, 'size-xs'));
+          const sp = document.createElement('span');
+          sp.textContent = `${it ? it.name : itId} ×`;
+          chip.appendChild(sp);
+          ItemTooltip.bindElement(chip, itId);
+          chip.addEventListener('click', () => {
+            inst.items.splice(idx, 1);
+            Sfx.play('click');
             renderPracticeModal();
-          }
+          });
+          eqList.appendChild(chip);
+        });
+      }
+      const itemGrid = els.pracUnitEditor.querySelector('#prac-item-icon-grid');
+      if (itemGrid) {
+        DATA.ITEMS.forEach((it) => {
+          const ibtn = document.createElement('button');
+          ibtn.type = 'button';
+          ibtn.className = `prac-pick-item-btn type-${it.type}`;
+          ibtn.disabled = items.length >= 3;
+          ibtn.appendChild(createItemIconEl(it.id, 'size-sm'));
+          ItemTooltip.bindElement(ibtn, it.id);
+          ibtn.addEventListener('click', () => {
+            if (inst.items.length < 3) {
+              inst.items.push(it.id);
+              Sfx.play('loot');
+              renderPracticeModal();
+            }
+          });
+          itemGrid.appendChild(ibtn);
         });
       }
     };
@@ -3060,16 +3456,10 @@
             if (bossDef.sizeCells === 2 && (r === 1 || r === 2) && (c === 3 || c === 4)) {
               cell.classList.add('is-boss-2x2-cell');
               if (r === 1 && c === 3) {
-                const tok = document.createElement('div');
-                tok.className = 'pve-token is-boss';
-                tok.innerHTML = `<span class="unit-placeholder-name">${bossDef.name} (2×2)</span>`;
-                cell.appendChild(tok);
+                cell.appendChild(createPveMonsterTokenEl(bossDef, { sizeCells: 2 }));
               }
             } else if ((bossDef.sizeCells || 1) === 1 && r === 2 && c === 4) {
-              const tok = document.createElement('div');
-              tok.className = `pve-token${bossDef.isBoss ? ' is-boss' : ''}`;
-              tok.innerHTML = `<span class="unit-placeholder-name">${bossDef.name}</span>`;
-              cell.appendChild(tok);
+              cell.appendChild(createPveMonsterTokenEl(bossDef));
             }
           } else {
             const inst = board[r][c];
@@ -3128,25 +3518,108 @@
       }
     };
 
+    // Tìm ô trống hợp lý (tuyến trước cho tank/cận chiến, tuyến sau cho tầm xa) khi chạm đặt nhanh ở Luyện tập
+    const findFirstEmptyPracCell = (board, unitDef) => {
+      const frontClasses = ['thuan-ve', 'dau-tuong', 'hoa-linh', 'sat-thu'];
+      const isFront = unitDef && frontClasses.includes(unitDef.classId);
+      const rowOrder = isFront ? [0, 1, 2, 3] : [3, 2, 1, 0];
+      const colOrder = [4, 3, 5, 2, 6, 1, 7, 0, 8];
+      for (const r of rowOrder) {
+        for (const c of colOrder) {
+          if (!board[r][c]) return { row: r, col: c };
+        }
+      }
+      return null;
+    };
+
+    const renderPracticeFactionChips = () => {
+      if (!els.pracFactionChips) return;
+      els.pracFactionChips.innerHTML = '';
+      const allChip = document.createElement('button');
+      allChip.type = 'button';
+      allChip.className = `prac-fac-chip ${practiceState.factionFilter === 'all' ? 'is-active' : ''}`;
+      allChip.textContent = 'Tất cả (68)';
+      allChip.addEventListener('click', () => {
+        practiceState.factionFilter = 'all';
+        renderPracticeFactionChips();
+        renderPracticeCatalog();
+      });
+      els.pracFactionChips.appendChild(allChip);
+
+      Object.values(DATA.FACTIONS).forEach((f) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = `prac-fac-chip ${practiceState.factionFilter === f.id ? 'is-active' : ''}`;
+        chip.style.setProperty('--fac-color', f.color);
+        chip.innerHTML = `<span class="syn-chip-dot" style="background:${f.color}"></span>${f.name}`;
+        chip.addEventListener('click', () => {
+          practiceState.factionFilter = f.id;
+          renderPracticeFactionChips();
+          renderPracticeCatalog();
+        });
+        els.pracFactionChips.appendChild(chip);
+      });
+    };
+
     const renderPracticeCatalog = () => {
       if (!els.pracUnitCatalog) return;
+      renderPracticeFactionChips();
       els.pracUnitCatalog.innerHTML = '';
       const list = DATA.UNITS.filter(
         (u) => practiceState.factionFilter === 'all' || u.faction === practiceState.factionFilter
       );
       list.forEach((u) => {
         const f = DATA.FACTIONS[u.faction];
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'prac-cat-btn';
-        if (practiceState.pickedUnitId === u.id) btn.classList.add('is-selected');
-        btn.innerHTML = `<span style="color:${f ? f.color : '#fff'}">${u.name}</span> <span class="shop-price">${u.cost}v</span>`;
-        btn.addEventListener('click', () => {
-          practiceState.pickedUnitId = practiceState.pickedUnitId === u.id ? null : u.id;
-          practiceState.selectedLoc = null;
-          renderPracticeModal();
+        const cls = DATA.getClassById(u.classId);
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = `prac-cat-btn prac-unit-card cost-${u.cost}`;
+        if (f) card.style.setProperty('--fac-color', f.color);
+        if (practiceState.pickedUnitId === u.id) card.classList.add('is-selected');
+
+        const av = document.createElement('div');
+        av.className = 'prac-card-avatar';
+        createSpriteOrPlaceholder(u, av);
+        card.appendChild(av);
+
+        const info = document.createElement('div');
+        info.className = 'prac-card-info';
+        info.innerHTML = `
+          <div class="prac-card-name">${u.name}</div>
+          <div class="prac-card-meta"><span style="color:${f ? f.color : '#fff'}">${f ? f.name : u.faction}</span> · ${cls ? cls.name : u.classId}</div>
+        `;
+        card.appendChild(info);
+
+        const price = document.createElement('span');
+        price.className = 'prac-card-cost coin-chip';
+        price.textContent = `${u.cost}`;
+        card.appendChild(price);
+
+        card.addEventListener('click', () => {
+          // Chạm thẻ tướng: đặt ngay vào ô trống đầu tiên của bên đang dựng (tối đa 9) + chọn luôn để chỉnh sao/đồ!
+          const side = practiceState.enemyMode === 'boss' ? 'player' : practiceState.editingSide;
+          const board = side === 'player' ? practiceState.playerBoard : practiceState.enemyBoard;
+          if (countPracBoard(board) >= (CONFIG.MAX_LEVEL || 9)) {
+            practiceState.pickedUnitId = u.id;
+            showLog(`Bên ${side === 'player' ? 'Đội mình' : 'Đội địch'} đã đủ ${CONFIG.MAX_LEVEL || 9}/9 tướng! Hãy xoá bớt hoặc đổi bên.`, true);
+            renderPracticeModal();
+            return;
+          }
+          const spot = findFirstEmptyPracCell(board, u);
+          if (spot) {
+            board[spot.row][spot.col] = {
+              uid: `prac_${practiceState.uidSeq++}`,
+              unitId: u.id,
+              star: 1,
+              items: [],
+            };
+            practiceState.pickedUnitId = u.id;
+            practiceState.selectedLoc = { side, row: spot.row, col: spot.col };
+            Sfx.play('place');
+            renderPracticeModal();
+          }
         });
-        els.pracUnitCatalog.appendChild(btn);
+        els.pracUnitCatalog.appendChild(card);
       });
     };
 
@@ -3694,14 +4167,23 @@
     if (Quests) {
       const frame = Quests.getSelectedFrame();
       const title = Quests.getState().selectedTitle;
-      if (els.homePlayerAvatar) els.homePlayerAvatar.className = `player-avatar-img frame-${frame.id}`;
-      if (els.homePlayerTitle && title) {
-        els.homePlayerTitle.textContent = title;
+      const defaultAvatar = (CONFIG.UI_THEME && CONFIG.UI_THEME.playerAvatarDefault) || 'sprites/e-lan.png';
+      if (els.homePlayerAvatar) {
+        els.homePlayerAvatar.src = defaultAvatar;
+        els.homePlayerAvatar.className = `player-avatar-img frame-${frame.id}`;
+      }
+      if (els.hudPlayerAvatar) {
+        els.hudPlayerAvatar.src = defaultAvatar;
+        els.hudPlayerAvatar.className = `hud-avatar-img frame-${frame.id}`;
+      }
+      if (els.homePlayerTitle) {
+        els.homePlayerTitle.textContent = `Danh hiệu: ${title || '—'}`;
         els.homePlayerTitle.classList.remove('hidden');
       }
     }
     showLog(Game.state.lastLog, false);
     renderAll();
+    requestAnimationFrame(updateBoardCellSize);
   }
 
   document.addEventListener('DOMContentLoaded', bootstrap);
