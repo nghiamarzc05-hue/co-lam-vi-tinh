@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Cờ Lam Vi Tinh</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- HEADER: Thông tin vòng & 2 bên -->
+    <header class="top-bar">
+      <div class="top-row">
+        <div class="brand-wrap">
+          <h1 class="game-title">Cờ Lam Vi Tinh</h1>
+          <span id="mode-badge" class="mode-badge">Đấu đơn</span>
+          <span id="rank-badge" class="rank-badge">Sắt III (0/300 điểm)</span>
+          <span id="round-badge" class="round-badge">Vòng 1 • PvE</span>
+        </div>
+        <div class="top-utils">
+          <button id="btn-mode" class="btn-util" type="button" title="Chọn chế độ chơi (Đấu đơn / 8 người)">Chế độ</button>
+          <button id="btn-pool" class="btn-util" type="button" title="Xem bể tướng & dữ liệu">Bể tướng</button>
+          <button id="btn-reset" class="btn-util" type="button" title="Chơi lại từ đầu">Chơi lại</button>
+        </div>
+      </div>
+
+      <div class="players-strip">
+        <div class="actor-card actor-player">
+          <div class="actor-head">
+            <span class="actor-name">Bạn</span>
+            <span class="stat-pill stat-hp" id="player-hp">❤ 20</span>
+          </div>
+          <div class="actor-stats">
+            <span class="stat-pill stat-gold" id="player-gold">🪙 5</span>
+            <span class="stat-pill stat-interest" id="player-interest" title="Lãi dự kiến cuối vòng">+0 lãi</span>
+            <span class="stat-pill stat-lv" id="player-level">Lv.3</span>
+            <span class="stat-pill stat-xp" id="player-xp">XP 0/6</span>
+            <span class="stat-pill stat-streak" id="player-streak">Chuỗi: 0</span>
+          </div>
+        </div>
+
+        <div class="actor-card actor-bot">
+          <div class="actor-head">
+            <span class="actor-name" id="enemy-name">Quái V1</span>
+            <span class="stat-pill stat-hp" id="bot-hp">❤ 20</span>
+          </div>
+          <div class="actor-stats">
+            <span class="stat-pill stat-gold" id="bot-gold">🪙 5</span>
+            <span class="stat-pill stat-lv" id="bot-level">Lv.3</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- LOG / THÔNG BÁO -->
+    <div id="status-log" class="status-log">Đang khởi tạo...</div>
+
+    <!-- SYNERGY STRIP (khung sẵn cho Bước 3) -->
+    <section class="synergy-bar" aria-label="Synergy">
+      <span class="synergy-title">Synergy:</span>
+      <div id="synergy-list" class="synergy-list">
+        <span class="synergy-empty">Chưa có tướng trên sân (kích hoạt ở Bước 3)</span>
+      </div>
+    </section>
+
+    <!-- BẢNG XẾP HẠNG 8 NGƯỜI TRONG VÁN (chỉ hiện ở chế độ 8 người — Brief 5) -->
+    <section id="standings-panel" class="standings-panel hidden" aria-label="Bảng xếp hạng 8 người">
+      <div class="standings-head">
+        <span class="standings-title">🏆 Bảng xếp hạng (8 người)</span>
+        <span class="standings-hint">Bấm 1 bên ở giai đoạn chuẩn bị để xem đội hình</span>
+      </div>
+      <div id="standings-list" class="standings-list"></div>
+    </section>
+
+    <!-- THANH THÔNG BÁO ĐANG XEM ĐỘI HÌNH ĐỊCH (SCOUTING) -->
+    <div id="scout-banner" class="scout-banner hidden">
+      <span id="scout-banner-text">👁️ Đang xem đội hình địch</span>
+      <button id="btn-exit-scout" class="btn-util btn-exit-scout" type="button">← Về bàn của bạn</button>
+    </div>
+
+    <!-- BÀN CỜ 2 BÊN (4x9 trên + 4x9 dưới) -->
+    <main class="board-section">
+      <div class="board-label-row">
+        <span id="enemy-board-label">Đội hình địch (4×9)</span>
+        <span id="battle-timer" class="battle-timer hidden">30.0s</span>
+        <span id="board-cap-label">Sân: 0 / 3</span>
+      </div>
+      <div id="board-stage" class="board-stage">
+        <div id="board-enemy" class="board-grid board-enemy" aria-label="Bàn cờ địch"></div>
+        <div class="board-divider"></div>
+        <div id="board-player" class="board-grid board-player" aria-label="Bàn cờ người chơi"></div>
+        <!-- Lớp mô phỏng trận đấu thời gian thực -->
+        <div id="battle-layer" class="battle-layer hidden" aria-label="Khu vực giao tranh">
+          <svg id="battle-svg" class="battle-svg" viewBox="0 0 900 800" preserveAspectRatio="none"></svg>
+          <div id="battle-units" class="battle-units"></div>
+          <div id="battle-floats" class="battle-floats"></div>
+          <div id="battle-banner" class="battle-banner hidden"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- THÔNG TIN NHANH TƯỚNG ĐANG CHỌN -->
+    <section id="unit-inspector" class="unit-inspector hidden" aria-label="Chi tiết tướng"></section>
+
+    <!-- HÀNG CHỜ (8 Ô) -->
+    <section class="bench-section">
+      <div class="section-head">
+        <span>Hàng chờ</span>
+        <span id="bench-count">0 / 8</span>
+      </div>
+      <div id="bench-grid" class="bench-grid" aria-label="Hàng chờ 8 ô"></div>
+    </section>
+
+    <!-- KHO ĐỒ TRANG BỊ (Brief 3) -->
+    <section class="inventory-section" aria-label="Kho đồ">
+      <div class="section-head">
+        <span>Kho đồ (bấm món rồi bấm tướng để gắn / ghép)</span>
+        <span id="inventory-count">0 món</span>
+      </div>
+      <div id="inventory-grid" class="inventory-grid">
+        <span class="inventory-empty">Chưa có trang bị — thắng vòng Quái/Boss để nhận!</span>
+      </div>
+    </section>
+
+    <!-- THANH NÚT THAO TÁC -->
+    <section class="controls-section">
+      <div class="controls-row">
+        <button id="btn-reroll" class="btn btn-secondary" type="button">
+          Làm mới <span class="btn-cost">2v</span>
+        </button>
+        <button id="btn-buy-xp" class="btn btn-secondary" type="button">
+          Mua XP <span class="btn-cost">4v</span>
+        </button>
+        <button id="btn-sell" class="btn btn-danger" type="button" disabled>
+          Bán
+        </button>
+        <button id="btn-fight" class="btn btn-primary" type="button">
+          Đấu
+        </button>
+      </div>
+
+      <!-- Thanh tiện ích khi chơi (Tốc độ ×1/×2/×4, Tạm dừng, Bỏ qua trận, Bật/tắt số bay) -->
+      <div class="qol-bar">
+        <div class="qol-group">
+          <span class="qol-label">Tốc độ:</span>
+          <button class="btn-qol speed-btn is-active" data-speed="1" type="button">×1</button>
+          <button class="btn-qol speed-btn" data-speed="2" type="button">×2</button>
+          <button class="btn-qol speed-btn" data-speed="4" type="button">×4</button>
+          <button id="btn-pause" class="btn-qol" type="button" disabled>Tạm dừng</button>
+          <button id="btn-skip" class="btn-qol btn-qol-warn" type="button" disabled>Bỏ qua trận</button>
+        </div>
+        <div class="qol-right">
+          <div class="bgm-controls" title="Điều khiển nhạc nền">
+            <button id="btn-bgm-toggle" class="btn-qol btn-bgm" type="button" aria-label="Tắt/Mở nhạc nền" title="Tắt/Mở nhạc nền">🔊</button>
+            <input id="rng-bgm-volume" class="bgm-slider" type="range" min="0" max="100" value="50" aria-label="Âm lượng nhạc nền" />
+            <span id="bgm-volume-label" class="bgm-vol-label">50%</span>
+          </div>
+          <label class="qol-toggle" title="Bật/tắt số sát thương & hồi máu bay trong trận">
+            <input id="chk-float-text" type="checkbox" checked />
+            <span>Số bay</span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- SHOP 5 Ô -->
+    <section class="shop-section">
+      <div class="section-head">
+        <span>Cửa hàng (bấm thẻ để mua)</span>
+        <span id="shop-odds" class="shop-odds">1v: 70% · 2v: 30% · 3v: 0% · 4v: 0%</span>
+      </div>
+      <div id="shop-grid" class="shop-grid" aria-label="Shop 5 ô"></div>
+    </section>
+  </div>
+
+  <!-- MODAL XEM BỂ TƯỚNG & DỮ LIỆU -->
+  <div id="pool-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pool-modal-title">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2 id="pool-modal-title">Bể Tướng Dùng Chung (68 loài • 10 phe)</h2>
+        <button id="btn-close-pool" class="btn-util" type="button">Đóng</button>
+      </div>
+      <div id="pool-modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- MODAL CHỌN 1 TRONG 3 LINH KIỆN SAU KHI THẮNG BOSS -->
+  <div id="loot-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="loot-title">
+    <div class="modal-box loot-box">
+      <div class="modal-head">
+        <h2 id="loot-title">🎁 Chọn 1 trong 3 linh kiện</h2>
+        <button id="btn-skip-loot" class="btn-util" type="button">Bỏ qua (Ngẫu nhiên)</button>
+      </div>
+      <div id="loot-choices" class="loot-choices"></div>
+    </div>
+  </div>
+
+  <!-- MODAL KẾT THÚC VÁN (TỔNG KẾT CUỐI VÁN + THỐNG KÊ TỪNG TƯỚNG) -->
+  <div id="gameover-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
+    <div class="modal-box gameover-box">
+      <h2 id="gameover-title" class="gameover-title">CHIẾN THẮNG!</h2>
+      <p id="gameover-desc" class="gameover-desc"></p>
+      <div id="gameover-rank" class="gameover-rank"></div>
+      <div id="gameover-stats" class="gameover-stats"></div>
+      <div id="gameover-standings" class="gameover-standings hidden"></div>
+      <div id="gameover-unit-table" class="gameover-unit-table"></div>
+      <div class="gameover-actions">
+        <button id="btn-play-again" class="btn btn-primary gameover-btn" type="button">Chơi lại</button>
+        <button id="btn-change-mode" class="btn btn-secondary gameover-btn" type="button">Đổi chế độ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CHỌN CHẾ ĐỘ CHƠI (MÀN HÌNH BẮT ĐẦU — BRIEF 5) -->
+  <div id="mode-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="mode-modal-title">
+    <div class="modal-box mode-box">
+      <div class="mode-header">
+        <h2 id="mode-modal-title" class="mode-title">Cờ Lam Vi Tinh</h2>
+        <div id="mode-rank-badge" class="rank-badge mode-rank-pill">Sắt III (0/300 điểm)</div>
+        <p class="mode-subtitle">Chọn chế độ chơi để bắt đầu ván mới</p>
+      </div>
+      <div class="mode-grid">
+        <button id="btn-start-1v1" class="mode-card" type="button">
+          <div class="mode-card-title">⚔️ Đấu đơn (1 vs 1)</div>
+          <div class="mode-card-desc">1 đấu 1 trực tiếp với Bot theo Rank. Cộng/trừ điểm theo Rank hiện tại. Giữ nguyên 100% luật cũ.</div>
+        </button>
+        <button id="btn-start-8p" class="mode-card mode-card-featured" type="button">
+          <div class="mode-card-badge">MỚI</div>
+          <div class="mode-card-title">🏆 Đấu 8 người (Kiểu TFT)</div>
+          <div class="mode-card-desc">Bạn + 7 Bot dùng chung 1 bể tướng. Ghép cặp từng vòng, đội bóng ma, xếp hạng 1–8 và cộng điểm theo thứ hạng.</div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts thuần theo đúng thứ tự phụ thuộc -->
+  <script src="config.js"></script>
+  <script src="data.js"></script>
+  <script src="game.js"></script>
+  <script src="battle.js"></script>
+  <script src="bot.js"></script>
+  <script src="ui.js"></script>
+</body>
+</html>
