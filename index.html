@@ -530,12 +530,12 @@
             <button id="btn-prac-ghost-last" class="gbtn gbtn-secondary gbtn-xs" type="button" title="Nạp đội hình cuối ván gần nhất của bạn làm đội địch">👻 Bóng ma gần nhất</button>
             <select id="sel-prac-boss" class="prac-select hidden" aria-label="Chọn Boss">
               <option value="1">V1 Slime Rừng Lam (800 HP)</option>
-              <option value="5">V5 Nhện Chúa Sa Mạc (1600 HP)</option>
-              <option value="10">V10 Rắn Biển Sâu (2700 HP)</option>
-              <option value="15">V15 Golem Băng Hàn (4000 HP)</option>
-              <option value="20">V20 Rồng Hoang Dã (4200 HP)</option>
-              <option value="25">V25 Quỷ Hỗn Mang (5800 HP)</option>
-              <option value="30">V30 Cổ Thần Lam Vi (2×2 • 8000 HP)</option>
+              <option value="5">V5 Nhện Chúa Sa Mạc (10.000 HP)</option>
+              <option value="10">V10 Rắn Biển Sâu (20.000 HP)</option>
+              <option value="15">V15 Golem Băng Hàn (30.000 HP)</option>
+              <option value="20">V20 Rồng Hoang Dã (40.000 HP)</option>
+              <option value="25">V25 Quỷ Hỗn Mang (50.000 HP)</option>
+              <option value="30">V30 Cổ Thần Lam Vi (2×2 • 100.000 HP)</option>
             </select>
             <span id="prac-ghost-hint" class="prac-ghost-hint hidden">Đấu 1 ván thường trước để có bóng ma</span>
           </div>
@@ -565,6 +565,11 @@
                 <span class="prac-side-pill pill-player">ĐỘI CỦA MÌNH</span>
                 <div id="prac-board-player" class="board-grid board-player prac-board"></div>
               </div>
+            </div>
+            <!-- Hàng chờ / khu dự bị Luyện tập (cả 2 đội — Fix 3 Mục 7) -->
+            <div class="prac-bench-bar">
+              <span id="prac-bench-lbl" class="prac-bench-lbl">Dự bị (0/10)</span>
+              <div id="prac-bench-grid" class="prac-bench-grid" aria-label="Hàng chờ luyện tập"></div>
             </div>
             <!-- Panel chỉnh sao 1/2/3 + gắn/gỡ 3 trang bị của tướng đang chọn -->
             <div id="prac-unit-editor" class="prac-unit-editor hidden"></div>

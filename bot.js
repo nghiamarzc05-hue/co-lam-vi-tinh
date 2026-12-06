@@ -57,8 +57,11 @@
     if (profile.targetFactionSynergy > 0 && unitDef.faction === mainFaction) {
       score += 40 + profile.targetFactionSynergy * 4;
     }
-    if (owned >= 2) score += Math.round(50 * profile.starHuntPriority);
-    else if (owned === 1) score += Math.round(28 * profile.starHuntPriority);
+    // Hệ số sao mới ×2.5 (2★) / ×9 (3★) — ưu tiên cực mạnh cho gộp 2★ và đặc biệt 3★ (Fix 3 Mục 6)
+    if (owned >= 6) score += Math.round(145 * profile.starHuntPriority);
+    else if (owned >= 3) score += Math.round(85 * profile.starHuntPriority);
+    else if (owned >= 2) score += Math.round(70 * profile.starHuntPriority);
+    else if (owned === 1) score += Math.round(35 * profile.starHuntPriority);
     score += unitDef.cost * 6;
     if (needFill) score += 18;
     if (profile.randomBuyChance > 0) {
@@ -178,9 +181,10 @@
       const cls = DATA.getClassById(def.classId);
       const isRanged = cls && cls.stats.range >= 3;
       const itemPower = (inst.items ? inst.items.length : 0) * 18;
+      const starPower = inst.star === 3 ? 900 : inst.star === 2 ? 260 : 100;
       const priority = profile.arrangeSmart
-        ? inst.star * 100 + (def.faction === bot.mainFaction ? 45 : 0) + def.cost * 14 + itemPower
-        : Math.random() * 100 + inst.star * 25;
+        ? starPower + (def.faction === bot.mainFaction ? 55 : 0) + def.cost * 14 + itemPower
+        : Math.random() * 100 + starPower * 0.4;
       return { inst, def, isRanged, priority };
     });
 
@@ -275,8 +279,10 @@
     const sortedCarries = boardEntries.slice().sort((a, b) => {
       const da = DATA.getUnitById(a.inst.unitId);
       const db = DATA.getUnitById(b.inst.unitId);
-      const sa = a.inst.star * 100 + da.cost * 20 + (da.faction === bot.mainFaction ? 30 : 0);
-      const sb = b.inst.star * 100 + db.cost * 20 + (db.faction === bot.mainFaction ? 30 : 0);
+      const spa = a.inst.star === 3 ? 900 : a.inst.star === 2 ? 260 : 100;
+      const spb = b.inst.star === 3 ? 900 : b.inst.star === 2 ? 260 : 100;
+      const sa = spa + da.cost * 20 + (da.faction === bot.mainFaction ? 30 : 0);
+      const sb = spb + db.cost * 20 + (db.faction === bot.mainFaction ? 30 : 0);
       return sb - sa;
     });
 

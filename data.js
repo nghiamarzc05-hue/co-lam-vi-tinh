@@ -168,7 +168,7 @@
       bgColor: 'rgba(56, 189, 248, 0.16)',
       hiddenSynergy: {
         name: 'Quá Tải Hệ Thống',
-        desc: 'Đầu trận cả đội nhận khiên năng lượng 20% HP; khiên vỡ thì nổ, gây sát thương quanh tướng đó.',
+        desc: 'Đầu trận các tướng Khoa Học nhận khiên năng lượng 50% HP; khiên vỡ thì nổ, gây sát thương quanh tướng đó.',
       },
     },
     'ma-phap': {
@@ -192,7 +192,7 @@
       bgColor: 'rgba(251, 191, 36, 0.16)',
       hiddenSynergy: {
         name: 'Thần Thụ Hồi Sinh',
-        desc: 'Tướng đầu tiên của đội chết sẽ được cây thần hồi sinh với 50% HP, 1 lần/trận.',
+        desc: 'Pet đầu tiên chết hồi sinh 50% HP, thêm 2 pet tiếp theo hồi sinh 20% HP (tối đa 3 lần/trận); tướng Sa Mạc hồi 3% HP/giây, thủ lĩnh 4 vàng hồi 5% HP/giây.',
       },
     },
     'rong': {
@@ -203,8 +203,8 @@
       color: '#f97316',
       bgColor: 'rgba(249, 115, 22, 0.16)',
       hiddenSynergy: {
-        name: 'Long Huyết Thức Tỉnh',
-        desc: 'Tướng phe Rồng càng mất máu càng mạnh: mỗi 10% HP đã mất +6% công và +4% tốc đánh.',
+        name: 'Long Huyết Cuồng Nộ',
+        desc: 'Mỗi 10% HP đã mất: +10% công và +6% tốc đánh; khi máu dưới 40% thêm hút máu 20%.',
       },
     },
     'bang-gia': {
@@ -216,7 +216,7 @@
       bgColor: 'rgba(103, 232, 249, 0.16)',
       hiddenSynergy: {
         name: 'Băng Phong Vĩnh Cửu',
-        desc: 'Đòn đánh thường và chiêu của tướng Băng Giá cộng 1 lớp Băng (mỗi lớp chậm 10%); đủ 5 lớp đóng băng 1.5 giây và xoá hết lớp.',
+        desc: 'Đòn đánh thường và chiêu của tướng Băng Giá cộng 1 lớp Băng (mỗi lớp chậm 10%); đủ 5 lớp đóng băng 1.5 giây và xoá hết lớp. Tướng Băng Giá miễn nhiễm đóng băng.',
       },
     },
     'hai-toc': {
@@ -228,7 +228,7 @@
       bgColor: 'rgba(45, 212, 191, 0.16)',
       hiddenSynergy: {
         name: 'Sóng Thần Tích Tụ',
-        desc: 'Mỗi 8 giây 1 đợt sóng: hồi 8% HP tối đa cho cả đội và gây sát thương bằng 30% tổng HP vừa hồi chia đều lên toàn bộ địch còn sống (không qua giáp).',
+        desc: 'Mỗi 8 giây 1 đợt sóng: hồi 8% HP tối đa cho cả đội, gây sát thương bằng 30% tổng HP vừa hồi chia đều lên toàn bộ địch còn sống (không qua giáp) và làm choáng ngẫu nhiên 3 địch trong 1 giây.',
       },
     },
     'van-luu': {
@@ -252,7 +252,7 @@
       bgColor: 'rgba(147, 197, 253, 0.16)',
       hiddenSynergy: {
         name: 'Băng Chết',
-        desc: 'Tướng Hàn Tinh chết thì đóng băng địch xung quanh 2 giây; tướng Hàn Tinh đầu tiên chết sống lại dạng băng với 30% HP, 1 lần/trận.',
+        desc: 'Tướng Hàn Tinh chết thì đóng băng địch xung quanh 2 giây; 2 pet đầu tiên chết sống lại dạng băng 30% HP; +10% ST chiêu cuối cho mỗi tướng Hàn Tinh trên sân và miễn nhiễm đóng băng.',
       },
     },
     'thien-su': {
@@ -264,7 +264,7 @@
       bgColor: 'rgba(254, 240, 138, 0.16)',
       hiddenSynergy: {
         name: 'Thánh Quang Phục Sinh',
-        desc: 'Đồng đội đầu tiên chết được hồi sinh 40% HP, kèm xoá mọi hiệu ứng xấu cho cả đội, 1 lần/trận.',
+        desc: 'Đồng đội đầu tiên chết được hồi sinh 40% HP, kèm xoá mọi hiệu ứng xấu cho cả đội (1 lần/trận); tướng Thiên Sứ giảm 50% thời gian bị debuff.',
       },
     },
     'hon-mang': {
@@ -276,7 +276,7 @@
       bgColor: 'rgba(244, 63, 94, 0.16)',
       hiddenSynergy: {
         name: 'Vực Sâu Nuốt Chửng',
-        desc: 'Mỗi đồng đội chết, các tướng Hỗn Mang còn sống hấp thụ linh hồn: +15% công và hồi 15% HP, cộng dồn.',
+        desc: 'Mỗi đồng đội chết, các tướng Hỗn Mang còn sống hấp thụ linh hồn: +20% công và hồi 20% HP, cộng dồn.',
       },
     },
   };
@@ -1133,7 +1133,7 @@
       stats: { atkPct: 0.08, atkSpeedPct: 0.05 },
       statsText: '+8% công, +5% tốc đánh',
       passiveName: 'Sát Ý',
-      passiveDesc: 'Mỗi đòn đánh +1% công, tối đa 10 tầng (hết trận mất tầng).',
+      passiveDesc: 'Mỗi đòn đánh +2% công, tối đa 10 tầng (+20% công; hết trận mất tầng).',
     },
     {
       id: 'giap-nhe',
@@ -1143,7 +1143,7 @@
       stats: { hpPct: 0.08, armorFlat: 5 },
       statsText: '+8% máu, +5 giáp',
       passiveName: 'Da Dày',
-      passiveDesc: 'Giảm 5% sát thương đòn thường nhận vào.',
+      passiveDesc: 'Giảm 10% sát thương đòn thường nhận vào.',
     },
     {
       id: 'day-toc-do',
@@ -1153,7 +1153,7 @@
       stats: { atkSpeedPct: 0.08, dodgePct: 0.05 },
       statsText: '+8% tốc đánh, +5% né',
       passiveName: 'Tàn Ảnh',
-      passiveDesc: 'Né thành công → +10% tốc đánh trong 3 giây.',
+      passiveDesc: 'Né thành công → +20% tốc đánh trong 4 giây.',
     },
     {
       id: 'da-mana',
@@ -1163,7 +1163,7 @@
       stats: { startManaFlat: 15, ultDmgPct: 0.08 },
       statsText: '+15 mana đầu trận, +8% ST chiêu cuối',
       passiveName: 'Nạp Năng',
-      passiveDesc: 'Khi dính đòn được +7 mana thay vì +5.',
+      passiveDesc: 'Khi dính đòn được +10 mana thay vì +5.',
     },
     {
       id: 'tim-nho',
@@ -1173,7 +1173,7 @@
       stats: { hpPct: 0.08, regenPctPerSec: 0.005 },
       statsText: '+8% máu, hồi 0.5% máu/giây',
       passiveName: 'Nhịp Sống',
-      passiveDesc: 'Máu dưới 50% thì tốc độ hồi máu của món này gấp đôi.',
+      passiveDesc: 'Máu dưới 50% thì tốc độ hồi máu của món này gấp 3.',
     },
     {
       id: 'gang-ne',
@@ -1183,7 +1183,7 @@
       stats: { dodgePct: 0.08, atkSpeedPct: 0.05 },
       statsText: '+8% né, +5% tốc đánh',
       passiveName: 'Phản Xạ',
-      passiveDesc: 'Né thành công → hồi 5 mana.',
+      passiveDesc: 'Né thành công → hồi 10 mana.',
     },
 
     // --- 9 MÓN GHÉP ---
@@ -1196,7 +1196,7 @@
       stats: { atkPct: 0.20, atkSpeedPct: 0.10 },
       statsText: '+20% công, +10% tốc đánh',
       passiveName: 'Chém Đôi',
-      passiveDesc: '20% tỉ lệ đòn đánh gây 150% sát thương.',
+      passiveDesc: '25% tỉ lệ đòn đánh gây 180% sát thương.',
     },
     {
       id: 'giap-son-than',
@@ -1207,7 +1207,7 @@
       stats: { hpPct: 0.20, armorFlat: 15 },
       statsText: '+20% máu, +15 giáp',
       passiveName: 'Kiên Cố',
-      passiveDesc: 'Giảm 50% thời gian mọi hiệu ứng khống chế lên người cầm.',
+      passiveDesc: 'Giảm 65% thời gian mọi hiệu ứng khống chế lên người cầm.',
     },
     {
       id: 'dong-co-loi-tam',
@@ -1218,7 +1218,7 @@
       stats: { atkSpeedPct: 0.25, dodgePct: 0.10 },
       statsText: '+25% tốc đánh, +10% né',
       passiveName: 'Quá Tải',
-      passiveDesc: 'Mỗi đòn đánh có 10% tỉ lệ đánh thêm 1 đòn bằng 50% sát thương.',
+      passiveDesc: 'Mỗi đòn đánh có 15% tỉ lệ đánh thêm 1 đòn bằng 75% sát thương.',
     },
     {
       id: 'loi-mana-tinh-hach',
@@ -1229,7 +1229,7 @@
       stats: { startManaPct: 0.60, ultDmgPct: 0.10 },
       statsText: 'Vào trận đầy 60% mana, +10% ST chiêu cuối',
       passiveName: 'Chấn Động',
-      passiveDesc: 'Khi tung chiêu cuối, mỗi địch trúng chiêu có 20% tỉ lệ bị choáng 1 giây.',
+      passiveDesc: 'Khi tung chiêu cuối, mỗi địch trúng chiêu có 30% tỉ lệ bị choáng 1.2 giây.',
     },
     {
       id: 'tim-phuong-huyet',
@@ -1240,7 +1240,7 @@
       stats: { hpPct: 0.15, regenPctPerSec: 0.02 },
       statsText: '+15% máu, hồi 2% máu/giây',
       passiveName: 'Không Gục',
-      passiveDesc: 'Đòn chí tử → giữ lại 1 máu và hồi 10% máu trong 3 giây, 1 lần/trận (ưu tiên hồi sinh bậc 1).',
+      passiveDesc: 'Đòn chí tử → giữ lại 1 máu và hồi 25% máu trong 3 giây, 1 lần/trận (ưu tiên hồi sinh bậc 1).',
     },
     {
       id: 'ao-choang-vo-anh',
@@ -1251,7 +1251,7 @@
       stats: { dodgePct: 0.20, atkSpeedPct: 0.15 },
       statsText: '+20% né, +15% tốc đánh',
       passiveName: 'Bóng Ma',
-      passiveDesc: 'Né đủ 3 lần → tàng hình 1.5 giây, địch mất mục tiêu đang nhắm.',
+      passiveDesc: 'Né đủ 2 lần → tàng hình 2 giây, địch mất mục tiêu đang nhắm.',
     },
     {
       id: 'vuot-huyet-ma',
@@ -1262,7 +1262,7 @@
       stats: { atkPct: 0.12, hpPct: 0.10 },
       statsText: '+12% công, +10% máu',
       passiveName: 'Huyết Thực',
-      passiveDesc: 'Hút 20% sát thương gây ra thành máu; phần hút dư thành khiên (tối đa 10% máu).',
+      passiveDesc: 'Hút 30% sát thương gây ra thành máu; phần hút dư thành khiên (tối đa 15% máu).',
     },
     {
       id: 'song-kiem-loi-phong',
@@ -1273,7 +1273,7 @@
       stats: { atkPct: 0.12, atkSpeedPct: 0.18 },
       statsText: '+12% công, +18% tốc đánh',
       passiveName: 'Liên Hoàn',
-      passiveDesc: 'Mỗi đòn thứ 4 đánh thêm 1 đòn 80% sát thương vào địch khác gần nhất.',
+      passiveDesc: 'Mỗi đòn thứ 3 đánh thêm 1 đòn 100% sát thương vào địch khác gần nhất.',
     },
     {
       id: 'khien-thien-thuan',
@@ -1284,7 +1284,7 @@
       stats: { hpPct: 0.12, startManaFlat: 20 },
       statsText: '+12% máu, +20 mana đầu trận',
       passiveName: 'Năng Lượng Thuẫn',
-      passiveDesc: 'Đầu trận có khiên 20% máu; khi khiên còn, miễn nhiễm khống chế.',
+      passiveDesc: 'Đầu trận có khiên 30% máu; khi khiên còn, miễn nhiễm khống chế.',
     },
 
     // --- 10 TRANG BỊ CHUYÊN BIỆT PHE ---
@@ -1297,7 +1297,7 @@
       stats: { atkPct: 0.15, startManaFlat: 20 },
       statsText: '+15% công, +20 mana đầu trận',
       passiveName: 'Quá Tải Lõi',
-      passiveDesc: 'Tung chiêu cuối → đồng đội cùng phe gần nhất được khiên 15% máu.',
+      passiveDesc: 'Tung chiêu cuối → đồng đội cùng phe gần nhất được khiên 25% máu.',
     },
     {
       id: 'manh-sao-choi',
@@ -1308,7 +1308,7 @@
       stats: { ultDmgPct: 0.15, atkSpeedPct: 0.10 },
       statsText: '+15% ST chiêu cuối, +10% tốc đánh',
       passiveName: 'Dư Âm',
-      passiveDesc: 'Chiêu cuối để lại vùng cháy độc tại chỗ tung chiêu 3 giây, 10% công/giây (không qua giáp).',
+      passiveDesc: 'Chiêu cuối để lại vùng cháy độc tại chỗ tung chiêu 4 giây, 18% công/giây (không qua giáp).',
     },
     {
       id: 'nhanh-cay-than',
@@ -1319,7 +1319,7 @@
       stats: { hpPct: 0.20, regenPctPerSec: 0.01 },
       statsText: '+20% máu, hồi 1% máu/giây',
       passiveName: 'Che Chở',
-      passiveDesc: 'Người cầm chết → hồi 15% máu cho đồng đội cùng phe thấp máu nhất.',
+      passiveDesc: 'Người cầm chết → hồi 30% máu cho đồng đội cùng phe thấp máu nhất.',
     },
     {
       id: 'long-chau',
@@ -1330,7 +1330,7 @@
       stats: { atkPct: 0.18, hpPct: 0.10 },
       statsText: '+18% công, +10% máu',
       passiveName: 'Long Uy',
-      passiveDesc: 'Máu dưới 50% → +15% công; địch kề bên giảm 10% tốc đánh.',
+      passiveDesc: 'Máu dưới 50% → +25% công; địch kề bên giảm 15% tốc đánh.',
     },
     {
       id: 'tim-bang-vinh-cuu',
@@ -1341,7 +1341,7 @@
       stats: { hpPct: 0.15, armorFlat: 10 },
       statsText: '+15% máu, +10 giáp',
       passiveName: 'Hàn Tâm',
-      passiveDesc: 'Đòn đánh làm chậm thêm 10%; địch bị làm chậm 3 lần liên tiếp → đóng băng 0.8 giây.',
+      passiveDesc: 'Đòn đánh làm chậm thêm 15%; địch bị làm chậm 3 lần liên tiếp → đóng băng 1.2 giây.',
     },
     {
       id: 'ngoc-hai-than',
@@ -1352,7 +1352,7 @@
       stats: { hpPct: 0.12, atkSpeedPct: 0.15 },
       statsText: '+12% máu, +15% tốc đánh',
       passiveName: 'Thủy Triều',
-      passiveDesc: 'Mỗi 5 giây hồi 5% máu, đòn đánh kế tiếp +50% sát thương.',
+      passiveDesc: 'Mỗi 4 giây hồi 8% máu, đòn đánh kế tiếp +80% sát thương.',
     },
     {
       id: 'vu-thien-kinh',
@@ -1363,7 +1363,7 @@
       stats: { dodgePct: 0.15, atkSpeedPct: 0.15 },
       statsText: '+15% né, +15% tốc đánh',
       passiveName: 'Thiên Hành',
-      passiveDesc: 'Toàn bộ tướng cùng phe trên sân +8% né.',
+      passiveDesc: 'Toàn bộ tướng cùng phe trên sân +12% né.',
     },
     {
       id: 'tinh-the-han-tam',
@@ -1374,7 +1374,7 @@
       stats: { hpPct: 0.20, armorFlat: 15 },
       statsText: '+20% máu, +15 giáp',
       passiveName: 'Pha Lê Vỡ',
-      passiveDesc: 'Người cầm chết → đóng băng địch xung quanh 1 giây.',
+      passiveDesc: 'Người cầm chết → đóng băng địch xung quanh 1.8 giây.',
     },
     {
       id: 'thanh-vu-quang-minh',
@@ -1396,7 +1396,7 @@
       stats: { atkPct: 0.15, lifestealPct: 0.10 },
       statsText: '+15% công, hút máu 10%',
       passiveName: 'Nuốt Chửng',
-      passiveDesc: 'Hạ 1 địch → hồi 10% máu tối đa và +5% công tới cuối trận (cộng dồn).',
+      passiveDesc: 'Hạ 1 địch → hồi 15% máu tối đa và +8% công tới cuối trận (cộng dồn).',
     },
   ];
 

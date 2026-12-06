@@ -217,6 +217,8 @@
     els.synergyDetailBody = document.getElementById('synergy-detail-body');
     els.btnCloseSynergy = document.getElementById('btn-close-synergy');
     els.pracFactionChips = document.getElementById('prac-faction-chips');
+    els.pracBenchLbl = document.getElementById('prac-bench-lbl');
+    els.pracBenchGrid = document.getElementById('prac-bench-grid');
     els.invFactionBar = document.getElementById('inv-faction-bar');
     els.btnChangeItemFaction = document.getElementById('btn-change-item-faction');
     els.factionItemPanel = document.getElementById('faction-item-panel');
@@ -3295,16 +3297,72 @@
     const mkEmptyPracBoard = () =>
       Array.from({ length: CONFIG.BOARD_ROWS_PER_SIDE }, () => Array(CONFIG.BOARD_COLS).fill(null));
 
+    const mkEmptyPracBench = () => Array(CONFIG.BENCH_SLOTS || 10).fill(null);
+
     const practiceState = {
       editingSide: 'player', // 'player' | 'enemy'
       enemyMode: 'custom',   // 'custom' | 'boss'
       bossRound: 30,
       playerBoard: mkEmptyPracBoard(),
       enemyBoard: mkEmptyPracBoard(),
-      selectedLoc: null, // { side: 'player'|'enemy', row, col }
+      playerBench: mkEmptyPracBench(),
+      enemyBench: mkEmptyPracBench(),
+      selectedLoc: null, // { side: 'player'|'enemy', zone: 'board'|'bench', row?, col?, index? }
       pickedUnitId: null,
       factionFilter: 'all',
       uidSeq: 1,
+    };
+
+    let pracDragSource = null;
+
+    const getPracUnitAt = (loc) => {
+      if (!loc) return null;
+      if (loc.zone === 'bench') {
+        const bench = loc.side === 'player' ? practiceState.playerBench : practiceState.enemyBench;
+        return bench[loc.index] || null;
+      }
+      const board = loc.side === 'player' ? practiceState.playerBoard : practiceState.enemyBoard;
+      return (board[loc.row] && board[loc.row][loc.col]) || null;
+    };
+
+    const setPracUnitAt = (loc, inst) => {
+      if (!loc) return;
+      if (loc.zone === 'bench') {
+        const bench = loc.side === 'player' ? practiceState.playerBench : practiceState.enemyBench;
+        bench[loc.index] = inst || null;
+      } else {
+        const board = loc.side === 'player' ? practiceState.playerBoard : practiceState.enemyBoard;
+        board[loc.row][loc.col] = inst || null;
+      }
+    };
+
+    const moveOrSwapPracticeUnit = (src, dst) => {
+      if (!src || !dst) return false;
+      if (src.side !== dst.side) return false;
+      if (
+        src.zone === dst.zone &&
+        src.row === dst.row &&
+        src.col === dst.col &&
+        src.index === dst.index
+      ) {
+        return false;
+      }
+      const srcInst = getPracUnitAt(src);
+      if (!srcInst) return false;
+      const dstInst = getPracUnitAt(dst);
+      // Kiểm tra trần 9 tướng khi kéo từ hàng chờ lên ô trống trên bàn
+      if (src.zone === 'bench' && dst.zone === 'board' && !dstInst) {
+        const board = dst.side === 'player' ? practiceState.playerBoard : practiceState.enemyBoard;
+        if (countPracBoard(board) >= (CONFIG.MAX_LEVEL || 9)) {
+          showLog(`Mỗi đội tối đa ${CONFIG.MAX_LEVEL || 9} tướng trên bàn!`, true);
+          return false;
+        }
+      }
+      setPracUnitAt(dst, srcInst);
+      setPracUnitAt(src, dstInst);
+      practiceState.selectedLoc = { ...dst };
+      Sfx.play('place');
+      return true;
     };
 
     const countPracBoard = (board) => {
@@ -3337,8 +3395,7 @@
         els.pracUnitEditor.innerHTML = '';
         return;
       }
-      const board = sel.side === 'player' ? practiceState.playerBoard : practiceState.enemyBoard;
-      const inst = board[sel.row] && board[sel.row][sel.col];
+      const inst = getPracUnitAt(sel);
       if (!inst) {
         practiceState.selectedLoc = null;
         els.pracUnitEditor.classList.add('hidden');
@@ -3347,6 +3404,7 @@
       const u = DATA.getUnitById(inst.unitId);
       const f = u ? DATA.getFactionById(u.faction) : null;
       const items = inst.items || [];
+      const zoneToggleLbl = sel.zone === 'bench' ? '⬆ Lên bàn' : '⬇ Dự bị';
       els.pracUnitEditor.classList.remove('hidden');
       els.pracUnitEditor.innerHTML = `
         <div class="prac-ed-head">
@@ -3362,6 +3420,7 @@
             <button type="button" class="gbtn gbtn-secondary gbtn-xs ${inst.star === 1 ? 'is-active' : ''}" data-pstar="1">1★</button>
             <button type="button" class="gbtn gbtn-secondary gbtn-xs ${inst.star === 2 ? 'is-active' : ''}" data-pstar="2">2★</button>
             <button type="button" class="gbtn gbtn-secondary gbtn-xs ${inst.star === 3 ? 'is-active' : ''}" data-pstar="3">3★</button>
+            <button type="button" class="gbtn gbtn-action gbtn-xs" id="btn-prac-toggle-zone">${zoneToggleLbl}</button>
             <button type="button" class="gbtn gbtn-danger gbtn-xs" id="btn-prac-del-unit">Xoá</button>
             <button type="button" class="gbtn gbtn-secondary gbtn-xs" id="btn-prac-close-ed" title="Đóng">✕</button>
           </div>
@@ -3383,10 +3442,32 @@
           renderPracticeModal();
         });
       });
+      const toggleZoneBtn = els.pracUnitEditor.querySelector('#btn-prac-toggle-zone');
+      if (toggleZoneBtn) {
+        toggleZoneBtn.addEventListener('click', () => {
+          const bench = sel.side === 'player' ? practiceState.playerBench : practiceState.enemyBench;
+          const board = sel.side === 'player' ? practiceState.playerBoard : practiceState.enemyBoard;
+          if (sel.zone === 'bench') {
+            const spot = findFirstEmptyPracCell(board, u);
+            if (spot) {
+              moveOrSwapPracticeUnit(sel, { side: sel.side, zone: 'board', row: spot.row, col: spot.col });
+              renderPracticeModal();
+            }
+          } else {
+            const freeIdx = bench.indexOf(null);
+            if (freeIdx !== -1) {
+              moveOrSwapPracticeUnit(sel, { side: sel.side, zone: 'bench', index: freeIdx });
+              renderPracticeModal();
+            } else {
+              showLog('Hàng chờ dự bị đã đầy (10/10)!', true);
+            }
+          }
+        });
+      }
       const delBtn = els.pracUnitEditor.querySelector('#btn-prac-del-unit');
       if (delBtn) {
         delBtn.addEventListener('click', () => {
-          board[sel.row][sel.col] = null;
+          setPracUnitAt(sel, null);
           practiceState.selectedLoc = null;
           Sfx.play('sell');
           renderPracticeModal();
@@ -3463,20 +3544,72 @@
             }
           } else {
             const inst = board[r][c];
+            const cellLoc = { side, zone: 'board', row: r, col: c };
             const isSel =
               practiceState.selectedLoc &&
               practiceState.selectedLoc.side === side &&
+              practiceState.selectedLoc.zone === 'board' &&
               practiceState.selectedLoc.row === r &&
               practiceState.selectedLoc.col === c;
             if (isSel) cell.classList.add('is-selected');
-            if (inst) cell.appendChild(createUnitTokenEl(inst));
+            if (inst) {
+              cell.appendChild(createUnitTokenEl(inst));
+              cell.draggable = true;
+              cell.addEventListener('dragstart', (e) => {
+                pracDragSource = cellLoc;
+                if (e.dataTransfer) {
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/plain', JSON.stringify(cellLoc));
+                }
+                cell.classList.add('is-dragging');
+              });
+              cell.addEventListener('dragend', () => {
+                pracDragSource = null;
+                cell.classList.remove('is-dragging');
+                document.querySelectorAll('.prac-board .drop-hover, .prac-bench-slot.drop-hover').forEach((el) => el.classList.remove('drop-hover'));
+              });
+            }
+
+            cell.addEventListener('dragover', (e) => {
+              if (!pracDragSource || pracDragSource.side !== side) return;
+              e.preventDefault();
+              cell.classList.add('drop-hover');
+            });
+            cell.addEventListener('dragleave', () => cell.classList.remove('drop-hover'));
+            cell.addEventListener('drop', (e) => {
+              e.preventDefault();
+              cell.classList.remove('drop-hover');
+              if (!pracDragSource || pracDragSource.side !== side) return;
+              const src = pracDragSource;
+              pracDragSource = null;
+              if (moveOrSwapPracticeUnit(src, cellLoc)) renderPracticeModal();
+            });
 
             cell.addEventListener('click', () => {
               practiceState.editingSide = side;
-              // 1. Nếu đang chọn 1 tướng từ danh mục 68 loài -> đặt vào ô trống
+              // 1. Nếu đang có tướng được chọn cùng bên (từ bàn hoặc hàng chờ) -> dời hoặc đổi chỗ ngay!
+              if (practiceState.selectedLoc && practiceState.selectedLoc.side === side) {
+                if (isSel) {
+                  practiceState.selectedLoc = null;
+                  renderPracticeModal();
+                } else {
+                  if (moveOrSwapPracticeUnit(practiceState.selectedLoc, cellLoc)) {
+                    renderPracticeModal();
+                  }
+                }
+                return;
+              }
+              // 2. Chọn tướng trên ô để chỉnh sao/đồ hoặc di chuyển
+              if (inst) {
+                practiceState.pickedUnitId = null;
+                practiceState.selectedLoc = cellLoc;
+                renderPracticeModal();
+                return;
+              }
+              // 3. Nếu ô trống & đang chọn tướng từ danh mục -> đặt vào ô
               if (practiceState.pickedUnitId && !inst) {
-                if (countPracBoard(board) >= CONFIG.MAX_LEVEL) {
-                  showLog(`Mỗi đội tối đa ${CONFIG.MAX_LEVEL} tướng!`, true);
+                if (countPracBoard(board) >= (CONFIG.MAX_LEVEL || 9)) {
+                  showLog(`Mỗi đội tối đa ${CONFIG.MAX_LEVEL || 9} tướng!`, true);
                   return;
                 }
                 board[r][c] = {
@@ -3485,30 +3618,9 @@
                   star: 1,
                   items: [],
                 };
-                practiceState.selectedLoc = { side, row: r, col: c };
-                Sfx.play('place');
-                renderPracticeModal();
-                return;
-              }
-              // 2. Nếu đã chọn 1 tướng cùng bên -> dời hoặc đổi chỗ
-              if (practiceState.selectedLoc && practiceState.selectedLoc.side === side) {
-                if (isSel) {
-                  practiceState.selectedLoc = null;
-                } else {
-                  const sLoc = practiceState.selectedLoc;
-                  const tmp = board[r][c];
-                  board[r][c] = board[sLoc.row][sLoc.col];
-                  board[sLoc.row][sLoc.col] = tmp;
-                  practiceState.selectedLoc = { side, row: r, col: c };
-                  Sfx.play('place');
-                }
-                renderPracticeModal();
-                return;
-              }
-              // 3. Chọn tướng trên ô
-              if (inst) {
                 practiceState.pickedUnitId = null;
-                practiceState.selectedLoc = { side, row: r, col: c };
+                practiceState.selectedLoc = cellLoc;
+                Sfx.play('place');
                 renderPracticeModal();
               }
             });
@@ -3613,8 +3725,8 @@
               star: 1,
               items: [],
             };
-            practiceState.pickedUnitId = u.id;
-            practiceState.selectedLoc = { side, row: spot.row, col: spot.col };
+            practiceState.pickedUnitId = null;
+            practiceState.selectedLoc = { side, zone: 'board', row: spot.row, col: spot.col };
             Sfx.play('place');
             renderPracticeModal();
           }
@@ -3698,6 +3810,73 @@
       }
       renderPracticeBoardSide(els.pracBoardEnemy, practiceState.enemyBoard, 'enemy');
       renderPracticeBoardSide(els.pracBoardPlayer, practiceState.playerBoard, 'player');
+      // Render Hàng chờ / khu dự bị cho bên đang dựng (Fix 3 Mục 7)
+      if (els.pracBenchGrid) {
+        const activeSide = practiceState.enemyMode === 'boss' ? 'player' : practiceState.editingSide;
+        const bench = activeSide === 'player' ? practiceState.playerBench : practiceState.enemyBench;
+        const cnt = bench.filter(Boolean).length;
+        if (els.pracBenchLbl) {
+          els.pracBenchLbl.textContent = `Dự bị ${activeSide === 'player' ? 'Đội mình' : 'Đội địch'} (${cnt}/${bench.length})`;
+        }
+        els.pracBenchGrid.innerHTML = '';
+        bench.forEach((inst, idx) => {
+          const slot = document.createElement('div');
+          slot.className = `prac-bench-slot${inst ? ' has-unit' : ''}`;
+          const slotLoc = { side: activeSide, zone: 'bench', index: idx };
+          const isSel =
+            practiceState.selectedLoc &&
+            practiceState.selectedLoc.side === activeSide &&
+            practiceState.selectedLoc.zone === 'bench' &&
+            practiceState.selectedLoc.index === idx;
+          if (isSel) slot.classList.add('is-selected');
+          if (inst) {
+            slot.appendChild(createUnitTokenEl(inst));
+            slot.draggable = true;
+            slot.addEventListener('dragstart', (e) => {
+              pracDragSource = slotLoc;
+              if (e.dataTransfer) {
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', JSON.stringify(slotLoc));
+              }
+              slot.classList.add('is-dragging');
+            });
+            slot.addEventListener('dragend', () => {
+              pracDragSource = null;
+              slot.classList.remove('is-dragging');
+            });
+          }
+          slot.addEventListener('dragover', (e) => {
+            if (!pracDragSource || pracDragSource.side !== activeSide) return;
+            e.preventDefault();
+            slot.classList.add('drop-hover');
+          });
+          slot.addEventListener('dragleave', () => slot.classList.remove('drop-hover'));
+          slot.addEventListener('drop', (e) => {
+            e.preventDefault();
+            slot.classList.remove('drop-hover');
+            if (!pracDragSource || pracDragSource.side !== activeSide) return;
+            const src = pracDragSource;
+            pracDragSource = null;
+            if (moveOrSwapPracticeUnit(src, slotLoc)) renderPracticeModal();
+          });
+          slot.addEventListener('click', () => {
+            if (practiceState.selectedLoc && practiceState.selectedLoc.side === activeSide) {
+              if (isSel) {
+                practiceState.selectedLoc = null;
+                renderPracticeModal();
+              } else if (moveOrSwapPracticeUnit(practiceState.selectedLoc, slotLoc)) {
+                renderPracticeModal();
+              }
+              return;
+            }
+            if (inst) {
+              practiceState.selectedLoc = slotLoc;
+              renderPracticeModal();
+            }
+          });
+          els.pracBenchGrid.appendChild(slot);
+        });
+      }
       renderPracticeUnitEditor();
       renderPracticeCatalog();
     };

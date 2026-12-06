@@ -167,6 +167,7 @@
 
       classTier,
       classHidden,
+      cost: def.cost || 1,
       factionHidden: Boolean(fSyn && fSyn.hiddenActive),
       firstAttackDone: false,
       usedFactionDoubleCast: false,
@@ -259,31 +260,39 @@
   }
 
   function adjustCCDuration(target, dur) {
-    // Giáp Sơn Thần (Kiên Cố): giảm 50% thời gian mọi hiệu ứng khống chế, làm tròn 0.1s, tối thiểu 0.3s
+    let d = dur;
+    // Giáp Sơn Thần (Kiên Cố - Fix 3 Mục 8): giảm 65% thời gian khống chế
     if (target && target.activePassives && target.activePassives['giap-son-than']) {
-      const reduced = Math.round(dur * 0.5 * 10) / 10;
+      d *= 0.35;
+    }
+    // Kích ẩn Phe Thiên Sứ (Fix 3 Mục 9): tướng Thiên Sứ giảm 50% thời gian bị debuff/CC
+    if (target && target.faction === 'thien-su' && target.factionHidden) {
+      d *= 0.50;
+    }
+    if (d !== dur) {
+      const reduced = Math.round(d * 10) / 10;
       return Math.max(CONFIG.CC_MIN_DURATION_SEC || 0.3, reduced);
     }
     return dur;
   }
 
   function getEffectiveAtk(u, now = 0) {
-    let bonus = u.atkBonusRatio + (u.satYStacks || 0) * 0.01;
-    // Long Châu (Rồng - Long Uy): máu dưới 50% -> +15% công
+    let bonus = u.atkBonusRatio + (u.satYStacks || 0) * 0.02;
+    // Long Châu (Rồng - Long Uy - Fix 3 Mục 8): máu dưới 50% -> +25% công
     if (u.activePassives && u.activePassives['long-chau'] && u.hp < u.maxHp * 0.5) {
-      bonus += 0.15;
+      bonus += 0.25;
     }
-    // Thánh Vũ Quang Minh (Thánh Hộ): +20% sát thương mỗi tầng (tối đa 3 tầng)
+    // Thánh Vũ Quang Minh (Thánh Hộ): +20% sát thương mỗi tầng (tối đa 3 tầng - GIỮ NGUYÊN)
     if (u.thanhHoStacks > 0) {
       bonus += u.thanhHoStacks * 0.20;
     }
     for (let i = 0; i < u.atkBuffs.length; i++) {
       if (u.atkBuffs[i].expiresAt > now) bonus += u.atkBuffs[i].pct;
     }
-    // Kích ẩn Phe Rồng (Long Huyết Thức Tỉnh): mỗi 10% HP mất +6% công
+    // Kích ẩn Phe Rồng (Long Huyết Cuồng Nộ - Fix 3 Mục 9): mỗi 10% HP mất +10% công
     if (u.faction === 'rong' && u.factionHidden && u.maxHp > 0) {
       const lostSteps = Math.floor(Math.max(0, u.maxHp - u.hp) / (u.maxHp * 0.10) + 1e-9);
-      bonus += lostSteps * 0.06;
+      bonus += lostSteps * 0.10;
     }
     // Boss V20 Rồng Hoang Dã: máu càng thấp công càng cao, tối đa +40% công khi còn 20% HP
     if (u.isPveMonster && u.monsterSpecial && u.monsterSpecial.type === 'wild-dragon' && u.maxHp > 0) {
@@ -349,10 +358,10 @@
     if (u.classId === 'dau-tuong' && u.classHidden && u.hp <= u.maxHp * 0.5) {
       buffSum += 0.25;
     }
-    // Kích ẩn Phe Rồng (Long Huyết Thức Tỉnh): mỗi 10% HP mất +4% tốc đánh
+    // Kích ẩn Phe Rồng (Long Huyết Cuồng Nộ - Fix 3 Mục 9): mỗi 10% HP mất +6% tốc đánh
     if (u.faction === 'rong' && u.factionHidden && u.maxHp > 0) {
       const lostSteps = Math.floor(Math.max(0, u.maxHp - u.hp) / (u.maxHp * 0.10) + 1e-9);
-      buffSum += lostSteps * 0.04;
+      buffSum += lostSteps * 0.06;
     }
     // Kích ẩn Phe Vân Lưu (Mắt Bão): trong 5s đầu trận, tướng Vân Lưu +50% tốc đánh
     if (u.faction === 'van-luu' && u.factionHidden && now <= 5.0) {
@@ -374,7 +383,7 @@
         maxDebuff = Math.max(maxDebuff, u.atkSpeedDebuffs[i].pct);
       }
     }
-    // Long Châu (Rồng - Long Uy): địch kề bên (<= 1.6 ô) giảm 10% tốc đánh
+    // Long Châu (Rồng - Long Uy - Fix 3 Mục 8): địch kề bên (<= 1.6 ô) giảm 15% tốc đánh
     if (Battle.state && Battle.state.units) {
       for (let i = 0; i < Battle.state.units.length; i++) {
         const other = Battle.state.units[i];
@@ -385,7 +394,7 @@
           other.activePassives['long-chau'] &&
           dist(u, other) <= 1.6
         ) {
-          maxDebuff = Math.max(maxDebuff, 0.10);
+          maxDebuff = Math.max(maxDebuff, 0.15);
           break;
         }
       }
@@ -584,18 +593,18 @@
         },
         teamFlags: {
           player: {
-            desertReviveUsed: false,
+            desertReviveCount: 0,
             angelReviveUsed: false,
-            hanTinhReviveUsed: false,
+            hanTinhReviveCount: 0,
             guardianImmortalUsed: false,
             daiThienSuReviveUsed: false,
             nuVuongHanTinhReviveUsed: false,
             haiTocWaveTimer: 0,
           },
           enemy: {
-            desertReviveUsed: false,
+            desertReviveCount: 0,
             angelReviveUsed: false,
-            hanTinhReviveUsed: false,
+            hanTinhReviveCount: 0,
             guardianImmortalUsed: false,
             daiThienSuReviveUsed: false,
             nuVuongHanTinhReviveUsed: false,
@@ -652,10 +661,10 @@
         const syn = s.synergies[team];
         const teamUnits = s.units.filter((u) => u.team === team && u.alive);
 
-        // Hiệu ứng đầu trận từ Trang bị: Khiên Thiên Thuẫn & Vũ Thiên Kình
+        // Hiệu ứng đầu trận từ Trang bị: Khiên Thiên Thuẫn (30%) & Vũ Thiên Kình (+12% né)
         teamUnits.forEach((u) => {
           if (u.activePassives && u.activePassives['khien-thien-thuan']) {
-            const shieldAmt = Math.round(u.maxHp * 0.20);
+            const shieldAmt = Math.round(u.maxHp * 0.30);
             u.shields.push({
               amount: shieldAmt,
               expiresAt: Infinity,
@@ -664,26 +673,35 @@
             this.spawnFloat(u.x, u.y, 'Thiên Thuẫn!', '#bae6fd', 0.9);
           }
           if (u.activePassives && u.activePassives['vu-thien-kinh']) {
-            // Vũ Thiên Kình (Vân Lưu - Thiên Hành): toàn bộ tướng cùng phe trên sân +8% né
             teamUnits
               .filter((a) => a.faction === u.faction)
               .forEach((a) => {
-                a.dodgeBase += 0.08 * u.activePassives['vu-thien-kinh'];
+                a.dodgeBase += 0.12 * u.activePassives['vu-thien-kinh'];
               });
           }
         });
 
-        // Kích ẩn Phe Khoa Học (Quá Tải Hệ Thống): đầu trận cả đội nhận khiên 20% HP; vỡ thì nổ
+        // Kích ẩn Phe Khoa Học (Quá Tải Hệ Thống - Fix 3 Mục 9): tướng Khoa Học nhận khiên 50% HP; vỡ thì nổ
         if (syn.factions['khoa-hoc'] && syn.factions['khoa-hoc'].hiddenActive) {
           teamUnits.forEach((u) => {
-            const shieldAmt = Math.round(u.maxHp * 0.20);
+            if (u.faction !== 'khoa-hoc') return;
+            const shieldAmt = Math.round(u.maxHp * 0.50);
             u.shields.push({
               amount: shieldAmt,
               expiresAt: Infinity,
               explodeOnBreak: true,
               explodeDamage: shieldAmt,
             });
-            this.spawnFloat(u.x, u.y, 'Quá Tải +Khiên!', '#38bdf8', 0.95);
+            this.spawnFloat(u.x, u.y, 'Quá Tải +50% Khiên!', '#38bdf8', 0.95);
+          });
+        }
+
+        // Kích ẩn Phe Hàn Tinh (Băng Chết - Fix 3 Mục 9): +10% ST chiêu cuối cho mỗi tướng Hàn Tinh trên sân
+        if (syn.factions['han-tinh'] && syn.factions['han-tinh'].hiddenActive) {
+          const htUnits = teamUnits.filter((u) => u.faction === 'han-tinh');
+          const ultBonus = 0.10 * htUnits.length;
+          htUnits.forEach((u) => {
+            u.ultDmgBonusRatio = (u.ultDmgBonusRatio || 0) + ultBonus;
           });
         }
 
@@ -969,7 +987,8 @@
     applySlow(target, pct, durationSec, source = null) {
       const now = this.state.elapsed;
       if (!target.alive || isCCImmune(target, now)) return;
-      const dur = durationSec * getCCDurationMultiplier(source);
+      let dur = durationSec * getCCDurationMultiplier(source);
+      if (target.faction === 'thien-su' && target.factionHidden) dur *= 0.50;
       const expiresAt =
         source && source.classId === 'chu-su' && source.classHidden ? Infinity : now + dur;
       target.slows.push({ pct: pct * getCurseMultiplier(source), expiresAt });
@@ -1016,6 +1035,11 @@
     applyFreeze(target, durationSec, source = null, isSpread = false) {
       const now = this.state.elapsed;
       if (!target.alive || isCCImmune(target, now)) return;
+      // Kích ẩn Băng Giá & Hàn Tinh (Fix 3 Mục 9): miễn nhiễm đóng băng
+      if ((target.faction === 'bang-gia' || target.faction === 'han-tinh') && target.factionHidden) {
+        this.spawnFloat(target.x, target.y, 'Miễn đóng băng!', '#67e8f9', 0.7);
+        return;
+      }
       const dur = adjustCCDuration(target, durationSec * getCCDurationMultiplier(source));
       target.freezeUntil = Math.max(target.freezeUntil, now + dur);
       this.spawnFloat(target.x, target.y, 'Đóng băng!', '#67e8f9', 0.8);
@@ -1044,7 +1068,7 @@
       const syn = this.state.synergies[target.team];
       const flags = this.state.teamFlags[target.team];
 
-      // 1. TRANG BỊ: Tim Phượng Huyết (Không Gục): giữ 1 máu + hồi 10% máu trong 3 giây, 1 lần/trận
+      // 1. TRANG BỊ: Tim Phượng Huyết (Không Gục - Fix 3 Mục 8): giữ 1 máu + hồi 25% máu trong 3 giây, 1 lần/trận
       if (
         target.activePassives &&
         target.activePassives['tim-phuong-huyet'] &&
@@ -1061,7 +1085,7 @@
             triggerAt: now + i,
             fn: () => {
               if (target.alive && this.state.running) {
-                this.healUnit(target, (target.maxHp * 0.10) / 3);
+                this.healUnit(target, (target.maxHp * 0.25) / 3);
               }
             },
           });
@@ -1069,14 +1093,15 @@
         return true;
       }
 
-      // 2a. Kích ẩn Phe Sa Mạc: Thần Thụ Hồi Sinh (50% HP)
-      if (syn.factions['sa-mac'] && syn.factions['sa-mac'].hiddenActive && !flags.desertReviveUsed) {
-        flags.desertReviveUsed = true;
+      // 2a. Kích ẩn Phe Sa Mạc (Thần Thụ Hồi Sinh - Fix 3 Mục 9): pet 1 hồi sinh 50% HP, 2 pet tiếp theo 20% HP (tối đa 3 lần)
+      if (syn.factions['sa-mac'] && syn.factions['sa-mac'].hiddenActive && flags.desertReviveCount < 3) {
+        flags.desertReviveCount += 1;
+        const reviveRatio = flags.desertReviveCount === 1 ? 0.50 : 0.20;
         target.hasRevived = true;
-        target.hp = Math.round(target.maxHp * 0.50);
+        target.hp = Math.round(target.maxHp * reviveRatio);
         target.alive = true;
         this.cleanseDebuffs(target);
-        this.spawnFloat(target.x, target.y, 'Thần Thụ Hồi Sinh!', '#fbbf24', 1.2);
+        this.spawnFloat(target.x, target.y, `Thần Thụ Hồi Sinh (${Math.round(reviveRatio * 100)}%)!`, '#fbbf24', 1.2);
         this.spawnEffect('ring', { x: target.x, y: target.y, radius: 1.4, color: '#fbbf24', duration: 0.65 });
         return true;
       }
@@ -1093,19 +1118,18 @@
         return true;
       }
 
-      // 2c. Kích ẩn Phe Hàn Tinh: Băng Chết (tướng Hàn Tinh đầu tiên chết sống lại dạng băng 30% HP)
+      // 2c. Kích ẩn Phe Hàn Tinh (Băng Chết - Fix 3 Mục 9): 2 pet đầu tiên chết sống lại dạng băng 30% HP
       if (
         target.faction === 'han-tinh' &&
         syn.factions['han-tinh'] &&
         syn.factions['han-tinh'].hiddenActive &&
-        !flags.hanTinhReviveUsed
+        flags.hanTinhReviveCount < 2
       ) {
-        flags.hanTinhReviveUsed = true;
+        flags.hanTinhReviveCount += 1;
         target.hasRevived = true;
         target.hp = Math.round(target.maxHp * 0.30);
         target.alive = true;
         this.cleanseDebuffs(target);
-        // Hiệu ứng đóng băng địch xung quanh 2s khi tướng Hàn Tinh chết
         this.triggerHanTinhDeathFreeze(target);
         this.spawnFloat(target.x, target.y, 'Băng Chết Hồi Sinh!', '#93c5fd', 1.2);
         this.spawnEffect('ring', { x: target.x, y: target.y, radius: 1.4, color: '#93c5fd', duration: 0.65 });
@@ -1186,8 +1210,8 @@
       if (syn && syn.factions['hon-mang'] && syn.factions['hon-mang'].hiddenActive) {
         this.state.units.forEach((ally) => {
           if (ally.team === deadUnit.team && ally.alive && ally.faction === 'hon-mang') {
-            ally.atkBonusRatio += 0.15;
-            this.healUnit(ally, ally.maxHp * 0.15);
+            ally.atkBonusRatio += 0.20;
+            this.healUnit(ally, ally.maxHp * 0.20);
             this.spawnFloat(ally.x, ally.y - 0.25, 'Nuốt Linh Hồn!', '#f43f5e', 0.9);
           }
         });
@@ -1214,9 +1238,9 @@
         }
       }
 
-      // Giáp Nhẹ (Da Dày): giảm 5% sát thương đòn thường nhận vào
+      // Giáp Nhẹ (Da Dày - Fix 3 Mục 8): giảm 10% sát thương đòn thường nhận vào
       if (opts.isBasic && target.activePassives && target.activePassives['giap-nhe']) {
-        scaledRaw *= Math.max(0.5, 1 - 0.05 * target.activePassives['giap-nhe']);
+        scaledRaw *= Math.max(0.4, 1 - 0.10 * target.activePassives['giap-nhe']);
       }
 
       // KHẮC PHE Thiên Sứ <-> Hỗn Mang: x2 sát thương qua lại (đòn thường, chiêu cuối, DoT)
@@ -1292,20 +1316,25 @@
         this.healUnit(target, dmg * target.absorbHealRatio);
       }
 
-      // Hút máu người đánh (Hoá Linh ẩn / Chúa Tể Hỗn Mang / Quỷ Nhỏ / Vuốt Huyết Ma / Tim Vực Thẳm)
+      // Hút máu người đánh (Hoá Linh ẩn / Chúa Tể Hỗn Mang / Quỷ Nhỏ / Vuốt Huyết Ma 30% / Rồng kích ẩn <40% HP +20%)
       const hasVuotHuyetMa = Boolean(attacker && attacker.activePassives && attacker.activePassives['vuot-huyet-ma']);
+      const dragonLowHpLifesteal =
+        attacker && attacker.faction === 'rong' && attacker.factionHidden && attacker.hp < attacker.maxHp * 0.40
+          ? 0.20
+          : 0;
       const totalLifesteal =
         (attacker ? attacker.lifestealRatio : 0) +
         (opts.extraLifesteal || 0) +
-        (hasVuotHuyetMa ? 0.20 : 0);
+        (hasVuotHuyetMa ? 0.30 : 0) +
+        dragonLowHpLifesteal;
       if (attacker && attacker.alive && totalLifesteal > 0 && !opts.isReflect) {
         const rawHeal = dmg * totalLifesteal;
         const actualHeal = this.healUnit(attacker, rawHeal);
-        // Vuốt Huyết Ma (Huyết Thực): phần hút dư thành khiên, tối đa 10% máu
+        // Vuốt Huyết Ma (Huyết Thực - Fix 3 Mục 8): phần hút dư thành khiên, tối đa 15% máu
         if (hasVuotHuyetMa) {
           const overflow = rawHeal * (1 - getMaxHealReduction(attacker, now)) - actualHeal;
           if (overflow > 1) {
-            const cap = attacker.maxHp * 0.10;
+            const cap = attacker.maxHp * 0.15;
             const existing = attacker.shields.find((sh) => sh.tag === 'huyet-thuc' && sh.expiresAt > now);
             if (existing) {
               existing.amount = Math.min(cap, existing.amount + overflow);
@@ -1332,22 +1361,22 @@
       }
 
       if (!opts.noManaOnHit && !opts.isPoison) {
-        // Đá Mana (Nạp Năng): dính đòn được +7 mana thay vì +5
+        // Đá Mana (Nạp Năng - Fix 3 Mục 8): dính đòn được +10 mana thay vì +5
         const hitMana =
-          target.activePassives && target.activePassives['da-mana'] ? 7 : CONFIG.MANA_ON_HIT;
+          target.activePassives && target.activePassives['da-mana'] ? 10 : CONFIG.MANA_ON_HIT;
         this.gainMana(target, hitMana);
       }
 
-      // Lõi Mana Tinh Hạch (Chấn Động): khi tung chiêu cuối, mỗi địch trúng chiêu 20% bị choáng 1s
+      // Lõi Mana Tinh Hạch (Chấn Động - Fix 3 Mục 8): khi tung chiêu cuối, mỗi địch trúng chiêu 30% bị choáng 1.2s
       if (
         opts.isSkill &&
         attacker &&
         attacker.activePassives &&
         attacker.activePassives['loi-mana-tinh-hach'] &&
         target.alive &&
-        Math.random() < 0.20
+        Math.random() < 0.30
       ) {
-        this.applyStun(target, 1.0, attacker);
+        this.applyStun(target, 1.2, attacker);
       }
 
       // Kích ẩn Băng Giá: đòn thường & chiêu cộng 1 lớp Băng
@@ -1395,25 +1424,25 @@
           // Kích ẩn Phe Hỗn Mang (mỗi đồng đội chết, tướng Hỗn Mang còn sống +15% công & hồi 15% HP)
           this.triggerHonMangSoulAbsorb(target);
 
-          // Trang bị Nhánh Cây Thần (Sa Mạc - Che Chở): người cầm chết -> hồi 15% HP đồng đội cùng phe thấp máu nhất
+          // Trang bị Nhánh Cây Thần (Sa Mạc - Che Chở - Fix 3 Mục 8): người cầm chết -> hồi 30% HP đồng đội cùng phe thấp máu nhất
           if (target.activePassives && target.activePassives['nhanh-cay-than']) {
             const sameFactionAllies = this.getAllies(target).filter((a) => a.faction === target.faction);
             if (sameFactionAllies.length > 0) {
               sameFactionAllies.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp);
-              this.healUnit(sameFactionAllies[0], sameFactionAllies[0].maxHp * 0.15);
+              this.healUnit(sameFactionAllies[0], sameFactionAllies[0].maxHp * 0.30);
               this.spawnFloat(sameFactionAllies[0].x, sameFactionAllies[0].y, 'Che Chở!', '#4ade80', 0.9);
             }
           }
 
-          // Trang bị Tinh Thể Hàn Tâm (Hàn Tinh - Pha Lê Vỡ): người cầm chết -> đóng băng địch xung quanh 1s
+          // Trang bị Tinh Thể Hàn Tâm (Hàn Tinh - Pha Lê Vỡ - Fix 3 Mục 8): người cầm chết -> đóng băng địch xung quanh 1.8s
           if (target.activePassives && target.activePassives['tinh-the-han-tam']) {
             this.spawnEffect('aoe', { x: target.x, y: target.y, radius: 2.2, color: '#93c5fd', duration: 0.55 });
             this.getEnemies(target).forEach((e) => {
-              if (dist(target, e) <= 2.2) this.applyFreeze(e, 1.0, target);
+              if (dist(target, e) <= 2.2) this.applyFreeze(e, 1.8, target);
             });
           }
 
-          // Trang bị Thánh Vũ Quang Minh (Thiên Sứ - Thánh Hộ): mỗi khi có đồng đội chết, hồi 25% HP & +20% ST (tối đa 3 lần)
+          // Trang bị Thánh Vũ Quang Minh (Thiên Sứ - Thánh Hộ): GIỮ NGUYÊN (25% HP & +20% ST, tối đa 3 lần)
           this.state.units.forEach((ally) => {
             if (
               ally.team === target.team &&
@@ -1428,10 +1457,10 @@
             }
           });
 
-          // Trang bị Tim Vực Thẳm (Hỗn Mang - Nuốt Chửng): hạ 1 địch -> hồi 10% maxHP và +5% công cộng dồn
+          // Trang bị Tim Vực Thẳm (Hỗn Mang - Nuốt Chửng - Fix 3 Mục 8): hạ 1 địch -> hồi 15% maxHP và +8% công cộng dồn
           if (attacker && attacker.alive && attacker.activePassives && attacker.activePassives['tim-vuc-tham']) {
-            attacker.atkBonusRatio += 0.05;
-            this.healUnit(attacker, attacker.maxHp * 0.10);
+            attacker.atkBonusRatio += 0.08;
+            this.healUnit(attacker, attacker.maxHp * 0.15);
             this.spawnFloat(attacker.x, attacker.y - 0.25, 'Nuốt Chửng!', '#f43f5e', 0.9);
           }
 
@@ -1669,22 +1698,22 @@
         this.spawnFloat(target.x, target.y, 'Né!', '#a3e635', 0.65);
         target.dodgeCount = (target.dodgeCount || 0) + 1;
 
-        // Dây Tốc Độ (Tàn Ảnh): né thành công -> +10% tốc đánh trong 3s
+        // Dây Tốc Độ (Tàn Ảnh - Fix 3 Mục 8): né thành công -> +20% tốc đánh trong 4s
         if (target.activePassives && target.activePassives['day-toc-do']) {
-          target.atkSpeedBuffs.push({ pct: 0.10, expiresAt: now + 3, tag: 'tan-anh' });
+          target.atkSpeedBuffs.push({ pct: 0.20, expiresAt: now + 4, tag: 'tan-anh' });
         }
-        // Găng Né (Phản Xạ): né thành công -> hồi 5 mana
+        // Găng Né (Phản Xạ - Fix 3 Mục 8): né thành công -> hồi 10 mana
         if (target.activePassives && target.activePassives['gang-ne']) {
-          this.gainMana(target, 5);
+          this.gainMana(target, 10);
         }
-        // Áo Choàng Vô Ảnh (Bóng Ma): né đủ 3 lần -> tàng hình 1.5s, địch mất mục tiêu
+        // Áo Choàng Vô Ảnh (Bóng Ma - Fix 3 Mục 8): né đủ 2 lần -> tàng hình 2s, địch mất mục tiêu
         if (
           target.activePassives &&
           target.activePassives['ao-choang-vo-anh'] &&
-          target.dodgeCount % 3 === 0
+          target.dodgeCount % 2 === 0
         ) {
-          target.ghostStealthUntil = now + 1.5;
-          this.spawnFloat(target.x, target.y - 0.2, 'Bóng Ma (1.5s)!', '#cbd5e1', 0.9);
+          target.ghostStealthUntil = now + 2.0;
+          this.spawnFloat(target.x, target.y - 0.2, 'Bóng Ma (2s)!', '#cbd5e1', 0.9);
         }
         return;
       }
@@ -1719,17 +1748,17 @@
 
       let atk = getEffectiveAtk(u, now);
 
-      // Đại Kiếm Đoạn Thiên (Chém Đôi): 20% tỉ lệ đòn đánh gây 150% sát thương
-      if (u.activePassives && u.activePassives['dai-kiem-doan-thien'] && Math.random() < 0.20) {
-        atk *= 1.50;
+      // Đại Kiếm Đoạn Thiên (Chém Đôi - Fix 3 Mục 8): 25% tỉ lệ đòn đánh gây 180% sát thương
+      if (u.activePassives && u.activePassives['dai-kiem-doan-thien'] && Math.random() < 0.25) {
+        atk *= 1.80;
         this.spawnFloat(u.x, u.y - 0.25, 'Chém Đôi!', '#facc15', 0.75);
       }
 
-      // Ngọc Hải Thần (Thủy Triều): đòn đánh kế tiếp +50% sát thương
+      // Ngọc Hải Thần (Thủy Triều - Fix 3 Mục 8): đòn đánh kế tiếp +80% sát thương
       if (u.thuyTrieuEmpowered) {
         u.thuyTrieuEmpowered = false;
-        atk *= 1.50;
-        this.spawnFloat(u.x, u.y - 0.25, 'Thủy Triều +50%!', '#2dd4bf', 0.8);
+        atk *= 1.80;
+        this.spawnFloat(u.x, u.y - 0.25, 'Thủy Triều +80%!', '#2dd4bf', 0.8);
       }
 
       // Synergy Nghề Ảnh Sát: tăng sát thương đòn đầu
@@ -1745,38 +1774,38 @@
       this.dealDamage(u, target, atk, { isBasic: true });
       this.gainMana(u, CONFIG.MANA_ON_ATTACK);
 
-      // Tim Băng Vĩnh Cửu (Băng Giá - Hàn Tâm): đòn đánh làm chậm 10%; 3 lần liên tiếp -> đóng băng 0.8s
+      // Tim Băng Vĩnh Cửu (Băng Giá - Hàn Tâm - Fix 3 Mục 8): đòn đánh làm chậm 15%; 3 lần liên tiếp -> đóng băng 1.2s
       if (u.activePassives && u.activePassives['tim-bang-vinh-cuu'] && target.alive) {
-        this.applySlow(target, 0.10, 2.0, u);
+        this.applySlow(target, 0.15, 2.0, u);
         target.hanTamStacks = (target.hanTamStacks || 0) + 1;
         if (target.hanTamStacks >= 3) {
           target.hanTamStacks = 0;
-          this.applyFreeze(target, 0.8, u);
+          this.applyFreeze(target, 1.2, u);
         }
       }
 
-      // Động Cơ Lôi Tâm (Quá Tải): 10% tỉ lệ đánh thêm 1 đòn bằng 50% sát thương
+      // Động Cơ Lôi Tâm (Quá Tải - Fix 3 Mục 8): 15% tỉ lệ đánh thêm 1 đòn bằng 75% sát thương
       if (
         u.activePassives &&
         u.activePassives['dong-co-loi-tam'] &&
         target.alive &&
-        Math.random() < 0.10
+        Math.random() < 0.15
       ) {
-        this.dealDamage(u, target, atk * 0.50, { isBasic: true, noManaOnHit: true });
+        this.dealDamage(u, target, atk * 0.75, { isBasic: true, noManaOnHit: true });
         this.spawnFloat(u.x, u.y - 0.25, 'Quá Tải!', '#38bdf8', 0.7);
       }
 
-      // Song Kiếm Lôi Phong (Liên Hoàn): mỗi đòn thứ 4 đánh thêm 1 đòn 80% ST vào địch khác gần nhất
+      // Song Kiếm Lôi Phong (Liên Hoàn - Fix 3 Mục 8): mỗi đòn thứ 3 đánh thêm 1 đòn 100% ST vào địch khác gần nhất
       if (
         u.activePassives &&
         u.activePassives['song-kiem-loi-phong'] &&
-        u.basicAttackCount % 4 === 0
+        u.basicAttackCount % 3 === 0
       ) {
         const others = this.getEnemies(u)
           .filter((e) => e.uid !== target.uid)
           .sort((a, b) => dist(u, a) - dist(u, b));
         if (others.length > 0) {
-          this.dealDamage(u, others[0], atk * 0.80, { isBasic: true });
+          this.dealDamage(u, others[0], atk * 1.00, { isBasic: true });
           this.spawnFloat(others[0].x, others[0].y - 0.2, 'Liên Hoàn!', '#38bdf8', 0.75);
         }
       }
@@ -2670,25 +2699,25 @@
 
       // Nội tại trang bị khi tung chiêu cuối (chỉ khi không phải bonus cast)
       if (!isBonusCast) {
-        // Lõi Thiên Dương (Khoa Học - Quá Tải Lõi): đồng đội cùng phe gần nhất nhận khiên 15% HP
+        // Lõi Thiên Dương (Khoa Học - Quá Tải Lõi - Fix 3 Mục 8): đồng đội cùng phe gần nhất nhận khiên 25% HP
         if (u.activePassives && u.activePassives['loi-thien-duong']) {
           const sameFaction = this.getAllies(u)
             .filter((a) => a.uid !== u.uid && a.faction === u.faction)
             .sort((a, b) => dist(u, a) - dist(u, b));
           const shieldTarget = sameFaction[0] || u;
-          this.addShield(shieldTarget, shieldTarget.maxHp * 0.15, 5);
+          this.addShield(shieldTarget, shieldTarget.maxHp * 0.25, 5);
         }
 
-        // Mảnh Sao Chổi Huyền Tinh (Ma Pháp - Dư Âm): để lại vùng cháy độc 3s tại chỗ tung chiêu (10% công/s)
+        // Mảnh Sao Chổi Huyền Tinh (Ma Pháp - Dư Âm - Fix 3 Mục 8): vùng cháy độc 4s tại chỗ tung chiêu (18% công/s)
         if (u.activePassives && u.activePassives['manh-sao-choi']) {
           this.state.zones.push({
             x: u.x,
             y: u.y,
             radius: 1.9,
             team: u.team,
-            expiresAt: now + 3.0,
+            expiresAt: now + 4.0,
             tickAccum: 0,
-            dps: getEffectiveAtk(u, now) * 0.10,
+            dps: getEffectiveAtk(u, now) * 0.18,
             sourceUid: u.uid,
             sourceFaction: u.faction,
           });
@@ -2754,6 +2783,11 @@
               this.spawnEffect('aoe', { x: 4, y: team === 'player' ? 2 : 5, radius: 4.2, color: '#2dd4bf', duration: 0.6 });
               enemies.forEach((e) => {
                 this.dealDamage(null, e, dmgEach, { bypassArmor: true, isSkill: true, noManaOnHit: true });
+              });
+              // Fix 3 Mục 9.3: Sóng Thần Tích Tụ thêm làm choáng ngẫu nhiên 3 địch trong 1 giây
+              const shuffled = enemies.filter((e) => e.alive).sort(() => Math.random() - 0.5);
+              shuffled.slice(0, 3).forEach((e) => {
+                this.applyStun(e, 1.0, allies[0] || null);
               });
             }
           }
@@ -2857,26 +2891,28 @@
         u.dmgReductions = u.dmgReductions.filter((x) => x.expiresAt > now);
         u.dmgAmpDebuffs = u.dmgAmpDebuffs.filter((x) => x.expiresAt > now);
 
-        // Hồi máu định kỳ từ Trang bị (Tim Nhỏ / Tim Phượng Huyết / Nhánh Cây Thần) mỗi 1 giây
-        if (u.itemRegenPctPerSec > 0) {
+        // Hồi máu định kỳ từ Trang bị + Kích ẩn Sa Mạc (3%/s, thủ lĩnh 4 vàng 5%/s) mỗi 1 giây
+        const desertHiddenRegen =
+          u.faction === 'sa-mac' && u.factionHidden ? (u.cost === 4 ? 0.05 : 0.03) : 0;
+        if (u.itemRegenPctPerSec > 0 || desertHiddenRegen > 0) {
           u.regenAccum = (u.regenAccum || 0) + dt;
           if (u.regenAccum >= 1.0) {
             u.regenAccum -= 1.0;
-            let pct = u.itemRegenPctPerSec;
-            // Tim Nhỏ (Nhịp Sống): dưới 50% máu gấp đôi tốc độ hồi của Tim Nhỏ (+0.5%/s mỗi món)
+            let pct = (u.itemRegenPctPerSec || 0) + desertHiddenRegen;
+            // Tim Nhỏ (Nhịp Sống - Fix 3 Mục 8): dưới 50% máu gấp 3 tốc độ hồi của Tim Nhỏ (+1.0%/s thêm trên 0.5%/s gốc)
             if (u.activePassives && u.activePassives['tim-nho'] && u.hp < u.maxHp * 0.5) {
-              pct += 0.005 * u.activePassives['tim-nho'];
+              pct += 0.010 * u.activePassives['tim-nho'];
             }
             this.healUnit(u, u.maxHp * pct);
           }
         }
 
-        // Ngọc Hải Thần (Hải Tộc - Thủy Triều): mỗi 5s hồi 5% máu, đòn đánh kế tiếp +50% sát thương
+        // Ngọc Hải Thần (Hải Tộc - Thủy Triều - Fix 3 Mục 8): mỗi 4s hồi 8% máu, đòn đánh kế tiếp +80% sát thương
         if (u.activePassives && u.activePassives['ngoc-hai-than']) {
           u.thuyTrieuTimer = (u.thuyTrieuTimer || 0) + dt;
-          if (u.thuyTrieuTimer >= 5.0) {
-            u.thuyTrieuTimer -= 5.0;
-            this.healUnit(u, u.maxHp * 0.05);
+          if (u.thuyTrieuTimer >= 4.0) {
+            u.thuyTrieuTimer -= 4.0;
+            this.healUnit(u, u.maxHp * 0.08);
             u.thuyTrieuEmpowered = true;
           }
         }
