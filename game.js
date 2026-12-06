@@ -118,10 +118,11 @@
       const perDiv = CONFIG.RANK_POINTS_PER_DIVISION;
       let deltaPoints = 0;
       let note = '';
+      let gatekeeperOutcome = null;
 
       if (result === 'draw') {
         note = 'Hoà ván — giữ nguyên điểm rank.';
-        return { beforeLabel, afterLabel: beforeLabel, deltaPoints: 0, note };
+        return { beforeLabel, afterLabel: beforeLabel, deltaPoints: 0, gatekeeperOutcome: null, note };
       }
 
       const tier = this.getCurrentTier(rs);
@@ -143,9 +144,11 @@
           rs.masterPoints = 0;
           rs.shieldActive = false;
           deltaPoints = 0;
+          gatekeeperOutcome = 'passed';
           note = 'VƯỢT CỔNG THÀNH CÔNG! Chào mừng lên Cao Thủ!';
         } else {
           deltaPoints = 0;
+          gatekeeperOutcome = 'stayed';
           note = 'Chưa qua cổng — ở lại Người Giữ Cửa nguyên trạng (không trừ điểm).';
         }
       } else if (result === 'win') {
@@ -218,7 +221,7 @@
 
       this.save();
       const afterLabel = this.formatLabel(rs);
-      return { beforeLabel, afterLabel, deltaPoints, note };
+      return { beforeLabel, afterLabel, deltaPoints, gatekeeperOutcome, note };
     },
 
     // Cập nhật Rank cho chế độ 8 người (Brief 5 Mục 5 — bảng điểm theo Rank hiện tại)
@@ -239,6 +242,7 @@
 
       let deltaPoints = 0;
       let note = '';
+      let gatekeeperOutcome = null;
 
       if (rs.inGatekeeperMatch) {
         // Rank cổng KHÔNG cộng/trừ điểm: Top 1-2-3 lên Cao Thủ; hạng 4-8 ở lại Người Giữ Cửa nguyên trạng
@@ -250,9 +254,11 @@
           rs.masterPoints = 0;
           rs.shieldActive = false;
           deltaPoints = 0;
+          gatekeeperOutcome = 'passed';
           note = `VƯỢT CỔNG 8 NGƯỜI THÀNH CÔNG (Hạng #${clampedPlace})! Chào mừng lên Cao Thủ!`;
         } else {
           deltaPoints = 0;
+          gatekeeperOutcome = 'stayed';
           note = `Chưa qua cổng (Hạng #${clampedPlace}, cần Top ${topGate}) — ở lại Người Giữ Cửa nguyên trạng (không trừ điểm).`;
         }
       } else if (tier.isMaster) {
@@ -333,11 +339,821 @@
 
       this.save();
       const afterLabel = this.formatLabel(rs);
-      return { beforeLabel, afterLabel, deltaPoints, note };
+      return { beforeLabel, afterLabel, deltaPoints, gatekeeperOutcome, note };
     },
   };
 
   CLVT.Rank = Rank;
+
+  // =========================================================================
+  // LỊCH SỬ ĐẤU & THỐNG KÊ (Brief 8 — lưu localStorage tối đa 100 ván gần nhất)
+  // =========================================================================
+  const MatchHistory = {
+    entries: null,
+
+    load() {
+      let loaded = [];
+      try {
+        if (global.localStorage) {
+          const raw = global.localStorage.getItem(CONFIG.HISTORY_STORAGE_KEY || 'clvt_match_history_v1');
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) loaded = parsed;
+          }
+        }
+      } catch (e) {
+        loaded = [];
+      }
+      this.entries = loaded;
+      return this.entries;
+    },
+
+    save() {
+      try {
+        if (global.localStorage && Array.isArray(this.entries)) {
+          global.localStorage.setItem(
+            CONFIG.HISTORY_STORAGE_KEY || 'clvt_match_history_v1',
+            JSON.stringify(this.entries)
+          );
+        }
+      } catch (e) {
+        // Ignore storage errors
+      }
+    },
+
+    getAll() {
+      if (!this.entries) this.load();
+      return this.entries;
+    },
+
+    recordMatch(data) {
+      const list = this.getAll();
+      const entry = {
+        id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        timestamp: new Date().toISOString(),
+        mode: data.mode === CONFIG.MODE_8P ? CONFIG.MODE_8P : CONFIG.MODE_1V1,
+        result: data.result || 'lose',
+        placement: data.placement != null ? data.placement : null,
+        round: Number(data.round) || 1,
+        deltaPoints: Number(data.deltaPoints) || 0,
+        gatekeeperOutcome: data.gatekeeperOutcome || null, // 'passed' | 'stayed' | null
+        // Brief 10 Mục 6: trường thống kê sâu
+        preferredFaction: data.preferredFaction || null,
+        usedUnits: Array.isArray(data.usedUnits) ? data.usedUnits.slice() : null,
+        mvpUnitId: data.mvpUnitId || null,
+        isTournament: Boolean(data.isTournament),
+      };
+      list.unshift(entry);
+      const max = CONFIG.HISTORY_MAX_ENTRIES || 100;
+      if (list.length > max) list.length = max;
+      this.save();
+      return entry;
+    },
+
+    clear() {
+      this.entries = [];
+      this.save();
+    },
+
+    getStats() {
+      const list = this.getAll();
+      const totalGames = list.length;
+      let games1v1 = 0;
+      let wins1v1 = 0;
+      let games8p = 0;
+      let top4Count8p = 0;
+      let top1Count8p = 0;
+      let bestPlacement8p = null;
+
+      list.forEach((e) => {
+        if (e.mode === CONFIG.MODE_8P) {
+          games8p++;
+          const pl = Number(e.placement) || 8;
+          if (pl <= 4) top4Count8p++;
+          if (pl === 1) top1Count8p++;
+          if (bestPlacement8p === null || pl < bestPlacement8p) bestPlacement8p = pl;
+        } else {
+          games1v1++;
+          if (e.result === 'win') wins1v1++;
+        }
+      });
+
+      // Chuỗi thắng hiện tại & chuỗi thắng dài nhất (Đấu đơn = thắng, 8 người = Top 4)
+      let currentWinStreak = 0;
+      let longestWinStreak = 0;
+      let runStreak = 0;
+      for (let i = 0; i < list.length; i++) {
+        const e = list[i];
+        const isWin = e.mode === CONFIG.MODE_8P ? Number(e.placement) <= 4 : e.result === 'win';
+        if (isWin) {
+          runStreak++;
+          if (runStreak > longestWinStreak) longestWinStreak = runStreak;
+        } else {
+          runStreak = 0;
+        }
+      }
+      for (let i = 0; i < list.length; i++) {
+        const e = list[i];
+        const isWin = e.mode === CONFIG.MODE_8P ? Number(e.placement) <= 4 : e.result === 'win';
+        if (isWin) currentWinStreak++;
+        else break;
+      }
+
+      // Thống kê sâu (Brief 10 Mục 6 — bỏ qua an toàn các bản ghi cũ thiếu trường)
+      let detailedGamesCount = 0;
+      const factionMap = {};
+      const unitUseMap = {};
+      const mvpMap = {};
+
+      list.forEach((e) => {
+        const hasDetail = e.usedUnits !== undefined || e.preferredFaction !== undefined || e.mvpUnitId !== undefined;
+        if (hasDetail) detailedGamesCount++;
+
+        if (e.preferredFaction && DATA.FACTIONS[e.preferredFaction]) {
+          const fid = e.preferredFaction;
+          if (!factionMap[fid]) {
+            factionMap[fid] = {
+              factionId: fid,
+              name: DATA.FACTIONS[fid].name,
+              color: DATA.FACTIONS[fid].color,
+              count: 0,
+              games1v1: 0,
+              wins1v1: 0,
+              games8p: 0,
+              top4Count8p: 0,
+              placementSum8p: 0,
+            };
+          }
+          const fm = factionMap[fid];
+          fm.count++;
+          if (e.mode === CONFIG.MODE_8P) {
+            fm.games8p++;
+            const pl = Number(e.placement) || 8;
+            fm.placementSum8p += pl;
+            if (pl <= 4) fm.top4Count8p++;
+          } else {
+            fm.games1v1++;
+            if (e.result === 'win') fm.wins1v1++;
+          }
+        }
+
+        if (Array.isArray(e.usedUnits)) {
+          e.usedUnits.forEach((uid) => {
+            if (uid && DATA.getUnitById(uid)) {
+              unitUseMap[uid] = (unitUseMap[uid] || 0) + 1;
+            }
+          });
+        }
+        if (e.mvpUnitId && DATA.getUnitById(e.mvpUnitId)) {
+          mvpMap[e.mvpUnitId] = (mvpMap[e.mvpUnitId] || 0) + 1;
+        }
+      });
+
+      const factionStats = Object.values(factionMap)
+        .map((fm) => ({
+          ...fm,
+          winRate1v1: fm.games1v1 > 0 ? Math.round((fm.wins1v1 / fm.games1v1) * 100) : null,
+          avgPlacement8p: fm.games8p > 0 ? Math.round((fm.placementSum8p / fm.games8p) * 10) / 10 : null,
+          top4Rate8p: fm.games8p > 0 ? Math.round((fm.top4Count8p / fm.games8p) * 100) : null,
+        }))
+        .sort((a, b) => b.count - a.count);
+
+      const pickTop = (map) => {
+        let bestId = null;
+        let bestCount = 0;
+        Object.keys(map).forEach((id) => {
+          if (map[id] > bestCount) {
+            bestCount = map[id];
+            bestId = id;
+          }
+        });
+        if (!bestId) return null;
+        const u = DATA.getUnitById(bestId);
+        return { unitId: bestId, name: u ? u.name : bestId, count: bestCount };
+      };
+
+      return {
+        totalGames,
+        games1v1,
+        wins1v1,
+        winRate1v1: games1v1 > 0 ? Math.round((wins1v1 / games1v1) * 100) : 0,
+        games8p,
+        top4Count8p,
+        top4Rate8p: games8p > 0 ? Math.round((top4Count8p / games8p) * 100) : 0,
+        top1Count8p,
+        top1Rate8p: games8p > 0 ? Math.round((top1Count8p / games8p) * 100) : 0,
+        bestPlacement8p,
+        currentWinStreak,
+        longestWinStreak,
+        detailedGamesCount,
+        factionStats,
+        mostUsedUnit: pickTop(unitUseMap),
+        mostMvpUnit: pickTop(mvpMap),
+      };
+    },
+  };
+
+  CLVT.MatchHistory = MatchHistory;
+
+  // =========================================================================
+  // GIẢI ĐẤU NHỎ (3 VÁN 8 NGƯỜI LIÊN TIẾP VỚI CÙNG 7 BOT — BRIEF 10 MỤC 5)
+  // =========================================================================
+  const Tournament = {
+    state: null,
+
+    start(roster, preferredFaction = null) {
+      const botCount = (CONFIG.LOBBY_8P_COUNT || 8) - 1;
+      const fixedRoster =
+        Array.isArray(roster) && roster.length === botCount
+          ? roster.map((r) => Object.assign({}, r))
+          : Game.prepareLobbyRoster(botCount);
+      const playerName = CONFIG.PLAYER_DISPLAY_NAME || 'Nghĩa';
+      const scores = {};
+      scores.player = {
+        id: 'player',
+        name: playerName,
+        isPlayer: true,
+        avatarUnitId: null,
+        displayRankLabel: Rank ? Rank.formatLabel() : '',
+        totalPts: 0,
+        matchPts: [],
+        placements: [],
+      };
+      fixedRoster.forEach((b) => {
+        scores[b.id] = {
+          id: b.id,
+          name: b.name,
+          isPlayer: false,
+          avatarUnitId: b.avatarUnitId,
+          displayRankLabel: b.displayRankLabel,
+          mainFaction: b.mainFaction,
+          totalPts: 0,
+          matchPts: [],
+          placements: [],
+        };
+      });
+
+      this.state = {
+        active: true,
+        currentMatch: 1,
+        totalMatches: CONFIG.TOURNAMENT_MATCH_COUNT || 3,
+        preferredFaction,
+        roster: fixedRoster,
+        scores,
+        finished: false,
+      };
+      return this.state;
+    },
+
+    isActive() {
+      return Boolean(this.state && this.state.active);
+    },
+
+    recordMatchStandings(finalStandings) {
+      if (!this.isActive() || !Array.isArray(finalStandings)) return null;
+      const ptsMap = CONFIG.TOURNAMENT_POINTS_BY_PLACEMENT || { 1: 8, 2: 7, 3: 6, 4: 5, 5: 4, 6: 3, 7: 2, 8: 1 };
+      finalStandings.forEach((st) => {
+        const entry = this.state.scores[st.id];
+        if (!entry) return;
+        const pts = ptsMap[st.rank] != null ? ptsMap[st.rank] : 1;
+        entry.totalPts += pts;
+        entry.matchPts.push(pts);
+        entry.placements.push(st.rank);
+      });
+      if (this.state.currentMatch >= this.state.totalMatches) {
+        this.state.finished = true;
+        const lb = this.getLeaderboard();
+        if (lb.length && lb[0].isPlayer) {
+          Quests.onTournamentWon();
+          const latest = BoardSnapshots.getLatest();
+          if (latest) {
+            latest.isTournamentWin = true;
+            BoardSnapshots.saveStore();
+          }
+        }
+        return lb;
+      }
+      return this.getLeaderboard();
+    },
+
+    advanceToNextMatch() {
+      if (!this.isActive() || this.state.finished) return false;
+      this.state.currentMatch += 1;
+      return true;
+    },
+
+    getLeaderboard() {
+      if (!this.state) return [];
+      const arr = Object.values(this.state.scores).slice();
+      arr.sort((a, b) => {
+        if (b.totalPts !== a.totalPts) return b.totalPts - a.totalPts;
+        const bestA = a.placements.length ? Math.min(...a.placements) : 9;
+        const bestB = b.placements.length ? Math.min(...b.placements) : 9;
+        if (bestA !== bestB) return bestA - bestB;
+        return a.isPlayer ? -1 : b.isPlayer ? 1 : 0;
+      });
+      return arr.map((item, idx) => Object.assign({ tournamentRank: idx + 1 }, item));
+    },
+
+    cancel() {
+      this.state = null;
+    },
+  };
+
+  CLVT.Tournament = Tournament;
+
+  // =========================================================================
+  // ĐỘI HÌNH CỦA TÔI (LUYỆN TẬP — TỐI ĐA 10 MẪU, LƯU LOCALSTORAGE — BRIEF 11 MỤC 5)
+  // =========================================================================
+  function serializeBoardUnits(board) {
+    const out = [];
+    if (!board) return out;
+    for (let r = 0; r < CONFIG.BOARD_ROWS_PER_SIDE; r++) {
+      for (let c = 0; c < CONFIG.BOARD_COLS; c++) {
+        const inst = board[r] && board[r][c];
+        if (inst) {
+          out.push({
+            row: r,
+            col: c,
+            unitId: inst.unitId,
+            star: inst.star || 1,
+            items: (inst.items || []).slice(),
+          });
+        }
+      }
+    }
+    return out;
+  }
+
+  function deserializeBoardUnits(units) {
+    const board = createEmptyBoard();
+    (units || []).forEach((u) => {
+      if (
+        u &&
+        DATA.getUnitById(u.unitId) &&
+        u.row >= 0 &&
+        u.row < CONFIG.BOARD_ROWS_PER_SIDE &&
+        u.col >= 0 &&
+        u.col < CONFIG.BOARD_COLS
+      ) {
+        board[u.row][u.col] = createUnitInstance(u.unitId, u.star || 1, u.items || []);
+      }
+    });
+    return board;
+  }
+
+  const PlayerPresets = {
+    entries: null,
+
+    load() {
+      let loaded = [];
+      try {
+        if (global.localStorage) {
+          const raw = global.localStorage.getItem(CONFIG.PRESETS_STORAGE_KEY || 'clvt_player_presets_v1');
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) loaded = parsed;
+          }
+        }
+      } catch (e) {
+        loaded = [];
+      }
+      this.entries = loaded;
+      return this.entries;
+    },
+
+    saveStore() {
+      try {
+        if (global.localStorage && Array.isArray(this.entries)) {
+          global.localStorage.setItem(
+            CONFIG.PRESETS_STORAGE_KEY || 'clvt_player_presets_v1',
+            JSON.stringify(this.entries)
+          );
+        }
+      } catch (e) {}
+    },
+
+    list() {
+      if (!this.entries) this.load();
+      return this.entries;
+    },
+
+    save(name, board, allowOverwrite = false) {
+      const cleanName = String(name || '').trim();
+      if (!cleanName) return { ok: false, message: 'Tên đội hình không được để trống.' };
+      const units = serializeBoardUnits(board);
+      if (units.length === 0) return { ok: false, message: 'Bàn cờ đang trống, không thể lưu.' };
+
+      const list = this.list();
+      const idx = list.findIndex((p) => p.name.toLowerCase() === cleanName.toLowerCase());
+      if (idx !== -1 && !allowOverwrite) {
+        return { ok: false, exists: true, message: `Đã có mẫu tên "${cleanName}". Bạn có muốn lưu đè không?` };
+      }
+      const maxCount = CONFIG.PRESETS_MAX_COUNT || 10;
+      if (idx === -1 && list.length >= maxCount) {
+        return {
+          ok: false,
+          full: true,
+          message: `Đã đạt tối đa ${maxCount} đội hình mẫu! Hãy xoá bớt hoặc lưu đè mẫu cũ.`,
+        };
+      }
+
+      const item = { name: cleanName, units, savedAt: new Date().toISOString() };
+      if (idx !== -1) list[idx] = item;
+      else list.unshift(item);
+      this.saveStore();
+      return { ok: true, preset: item, message: `Đã lưu đội hình "${cleanName}".` };
+    },
+
+    remove(name) {
+      const list = this.list();
+      const next = list.filter((p) => p.name !== name);
+      if (next.length === list.length) return false;
+      this.entries = next;
+      this.saveStore();
+      return true;
+    },
+
+    toBoard(preset) {
+      return deserializeBoardUnits(preset ? preset.units : []);
+    },
+  };
+
+  CLVT.PlayerPresets = PlayerPresets;
+
+  // =========================================================================
+  // ẢNH CHỤP ĐỘI HÌNH & BÓNG MA CỦA CHÍNH MÌNH (TỐI ĐA 20 VÁN — BRIEF 11 MỤC 6)
+  // =========================================================================
+  const BoardSnapshots = {
+    entries: null,
+
+    load() {
+      let loaded = [];
+      try {
+        if (global.localStorage) {
+          const raw = global.localStorage.getItem(CONFIG.SNAPSHOTS_STORAGE_KEY || 'clvt_board_snapshots_v1');
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) loaded = parsed;
+          }
+        }
+      } catch (e) {
+        loaded = [];
+      }
+      this.entries = loaded;
+      return this.entries;
+    },
+
+    saveStore() {
+      try {
+        if (global.localStorage && Array.isArray(this.entries)) {
+          global.localStorage.setItem(
+            CONFIG.SNAPSHOTS_STORAGE_KEY || 'clvt_board_snapshots_v1',
+            JSON.stringify(this.entries)
+          );
+        }
+      } catch (e) {}
+    },
+
+    list() {
+      if (!this.entries) this.load();
+      return this.entries;
+    },
+
+    record(board, meta = {}) {
+      const units = serializeBoardUnits(board);
+      if (units.length === 0) return null;
+      const list = this.list();
+      const snap = {
+        id: `snap_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+        timestamp: new Date().toISOString(),
+        mode: meta.mode || CONFIG.MODE_1V1,
+        result: meta.result || 'lose',
+        placement: meta.placement != null ? meta.placement : null,
+        hp: Number(meta.hp) || 0,
+        round: Number(meta.round) || 1,
+        isTournamentWin: Boolean(meta.isTournamentWin),
+        units,
+      };
+      list.unshift(snap);
+      const max = CONFIG.SNAPSHOTS_MAX_COUNT || 20;
+      if (list.length > max) list.length = max;
+      this.saveStore();
+      return snap;
+    },
+
+    getLatest() {
+      const list = this.list();
+      return list.length > 0 ? list[0] : null;
+    },
+
+    getStrongest() {
+      const list = this.list();
+      if (list.length === 0) return null;
+      const isWinSnap = (s) =>
+        s.isTournamentWin ||
+        (s.mode === CONFIG.MODE_8P ? Number(s.placement) === 1 : s.result === 'win');
+      const wins = list.filter(isWinSnap);
+      if (wins.length === 0) return list[0];
+      let best = wins[0];
+      for (let i = 1; i < wins.length; i++) {
+        if ((wins[i].hp || 0) > (best.hp || 0)) best = wins[i];
+      }
+      return best;
+    },
+
+    toBoard(snap) {
+      return deserializeBoardUnits(snap ? snap.units : []);
+    },
+  };
+
+  CLVT.BoardSnapshots = BoardSnapshots;
+
+  // =========================================================================
+  // NHIỆM VỤ NGÀY + THÀNH TỰU + DANH HIỆU + KHUNG AVATAR (BRIEF 11 MỤC 4)
+  // =========================================================================
+  function getLocalDateStr(d = new Date()) {
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  function createDefaultQuestsState() {
+    return {
+      points: 0,
+      selectedFrameId: 'none',
+      selectedTitle: null,
+      unlockedTitles: [],
+      claimedMilestones: {},
+      counters: {
+        totalWins: 0,
+        top1Count8p: 0,
+        tournamentWins: 0,
+        threeStarsCreated: 0,
+        hiddenTriggers: 0,
+        bossWins: 0,
+        maxRankReached: 0,
+        tournamentsPlayed: 0,
+      },
+      daily: {
+        dateStr: '',
+        quests: [],
+        allClearClaimed: false,
+        factionsUsedToday: [],
+      },
+    };
+  }
+
+  const Quests = {
+    state: null,
+    toastHandler: null,
+
+    setToastHandler(fn) {
+      this.toastHandler = typeof fn === 'function' ? fn : null;
+    },
+
+    emitToast(title, subtitle) {
+      if (this.toastHandler) {
+        try {
+          this.toastHandler({ title, subtitle });
+        } catch (e) {}
+      }
+    },
+
+    load(dateObj = new Date()) {
+      let loaded = null;
+      try {
+        if (global.localStorage) {
+          const raw = global.localStorage.getItem(CONFIG.QUESTS_STORAGE_KEY || 'clvt_quests_v1');
+          if (raw) loaded = JSON.parse(raw);
+        }
+      } catch (e) {
+        loaded = null;
+      }
+      const base = createDefaultQuestsState();
+      if (loaded && typeof loaded === 'object') {
+        this.state = Object.assign(base, loaded);
+        this.state.counters = Object.assign(createDefaultQuestsState().counters, loaded.counters || {});
+        this.state.daily = Object.assign(createDefaultQuestsState().daily, loaded.daily || {});
+        if (!Array.isArray(this.state.unlockedTitles)) this.state.unlockedTitles = [];
+        if (!this.state.claimedMilestones || typeof this.state.claimedMilestones !== 'object') {
+          this.state.claimedMilestones = {};
+        }
+      } else {
+        this.state = base;
+      }
+      this.ensureDailyForDate(dateObj);
+      this.syncRankAchievement();
+      return this.state;
+    },
+
+    save() {
+      try {
+        if (global.localStorage && this.state) {
+          global.localStorage.setItem(
+            CONFIG.QUESTS_STORAGE_KEY || 'clvt_quests_v1',
+            JSON.stringify(this.state)
+          );
+        }
+      } catch (e) {}
+    },
+
+    getState(dateObj = new Date()) {
+      if (!this.state) this.load(dateObj);
+      else this.ensureDailyForDate(dateObj);
+      return this.state;
+    },
+
+    ensureDailyForDate(dateObj = new Date()) {
+      if (!this.state) return;
+      const today = getLocalDateStr(dateObj);
+      if (this.state.daily.dateStr === today && this.state.daily.quests.length === (CONFIG.DAILY_QUESTS_COUNT || 3)) {
+        return;
+      }
+      const pool = (CONFIG.DAILY_QUEST_POOL || []).filter(
+        (q) => !q.requireTournamentHistory || this.state.counters.tournamentsPlayed > 0
+      );
+      const shuffled = pool.slice();
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = shuffled[i];
+        shuffled[i] = shuffled[j];
+        shuffled[j] = tmp;
+      }
+      const picked = shuffled.slice(0, CONFIG.DAILY_QUESTS_COUNT || 3).map((q) => ({
+        id: q.id,
+        title: q.title,
+        target: q.target,
+        progress: 0,
+        completed: false,
+      }));
+      this.state.daily = {
+        dateStr: today,
+        quests: picked,
+        allClearClaimed: false,
+        factionsUsedToday: [],
+      };
+      this.save();
+    },
+
+    addPoints(pts, reason) {
+      if (!pts || pts <= 0) return;
+      const prevMaxFrame = this.getHighestUnlockedFrame();
+      this.state.points += pts;
+      const nextMaxFrame = this.getHighestUnlockedFrame();
+      if (nextMaxFrame.minPoints > prevMaxFrame.minPoints) {
+        // Đạt khung cao hơn thì tự động nâng lên khung mới
+        this.state.selectedFrameId = nextMaxFrame.id;
+        this.emitToast(`🏅 Mở khoá ${nextMaxFrame.name}!`, `Đạt ${this.state.points} điểm thành tựu`);
+      }
+      if (reason) {
+        this.emitToast(reason, `+${pts} điểm thành tựu (Tổng: ${this.state.points})`);
+      }
+      this.save();
+    },
+
+    getUnlockedFrames() {
+      const pts = this.getState().points;
+      return (CONFIG.AVATAR_FRAMES || []).filter((f) => pts >= f.minPoints);
+    },
+
+    getHighestUnlockedFrame() {
+      const unlocked = this.getUnlockedFrames();
+      return unlocked[unlocked.length - 1] || { id: 'none', name: 'Mặc định', minPoints: 0, color: '#94a3b8' };
+    },
+
+    getSelectedFrame() {
+      const s = this.getState();
+      const unlocked = this.getUnlockedFrames();
+      return unlocked.find((f) => f.id === s.selectedFrameId) || unlocked[0];
+    },
+
+    selectFrame(frameId) {
+      const unlocked = this.getUnlockedFrames();
+      if (!unlocked.some((f) => f.id === frameId)) return false;
+      this.state.selectedFrameId = frameId;
+      this.save();
+      return true;
+    },
+
+    selectTitle(title) {
+      const s = this.getState();
+      if (title === null || title === '') {
+        s.selectedTitle = null;
+        this.save();
+        return true;
+      }
+      if (!s.unlockedTitles.includes(title)) return false;
+      s.selectedTitle = title;
+      this.save();
+      return true;
+    },
+
+    advanceDaily(questId, amount = 1, setExact = false, dateObj = undefined) {
+      const s = dateObj ? this.getState(dateObj) : this.state || this.getState();
+      const q = s.daily.quests.find((x) => x.id === questId);
+      if (!q || q.completed) return;
+      q.progress = setExact ? Math.min(q.target, amount) : Math.min(q.target, q.progress + amount);
+      if (q.progress >= q.target) {
+        q.completed = true;
+        this.addPoints(CONFIG.DAILY_QUEST_POINTS || 10, `✅ Nhiệm vụ ngày: ${q.title}`);
+        if (!s.daily.allClearClaimed && s.daily.quests.every((x) => x.completed)) {
+          s.daily.allClearClaimed = true;
+          this.addPoints(CONFIG.DAILY_ALL_CLEAR_BONUS || 15, '🌟 Hoàn thành cả 3 nhiệm vụ ngày!');
+        }
+      }
+      this.save();
+    },
+
+    checkAchievements() {
+      const s = this.getState();
+      (CONFIG.ACHIEVEMENT_GROUPS || []).forEach((grp) => {
+        const val = s.counters[grp.counterKey] || 0;
+        let allDone = true;
+        grp.milestones.forEach((m) => {
+          const key = `${grp.id}_${m.target}`;
+          if (val >= m.target) {
+            if (!s.claimedMilestones[key]) {
+              s.claimedMilestones[key] = true;
+              const lbl = m.label ? `${grp.name}: ${m.label}` : `${grp.name} (${m.target})`;
+              this.addPoints(m.points, `🏆 Thành tựu: ${lbl}`);
+            }
+          } else {
+            allDone = false;
+          }
+        });
+        if (allDone && grp.titleReward && !s.unlockedTitles.includes(grp.titleReward)) {
+          s.unlockedTitles.push(grp.titleReward);
+          if (!s.selectedTitle) s.selectedTitle = grp.titleReward;
+          this.emitToast(`👑 Mở khoá danh hiệu: ${grp.titleReward}`, `Hoàn thành nhóm "${grp.name}"`);
+        }
+      });
+      this.save();
+    },
+
+    syncRankAchievement() {
+      const s = this.state;
+      if (!s || !Rank) return;
+      const rs = Rank.getState();
+      if (rs && typeof rs.tierIndex === 'number' && rs.tierIndex > (s.counters.maxRankReached || 0)) {
+        s.counters.maxRankReached = rs.tierIndex;
+        this.checkAchievements();
+      }
+    },
+
+    onThreeStarCreated() {
+      const s = this.getState();
+      s.counters.threeStarsCreated += 1;
+      this.advanceDaily('create-3star', 1);
+      this.checkAchievements();
+    },
+
+    onBossRoundWon() {
+      const s = this.getState();
+      s.counters.bossWins += 1;
+      this.advanceDaily('win-3-boss', 1);
+      this.checkAchievements();
+    },
+
+    onHiddenSynergyTriggered(isFactionHidden) {
+      const s = this.getState();
+      s.counters.hiddenTriggers += 1;
+      if (isFactionHidden) this.advanceDaily('trigger-hidden', 1);
+      this.checkAchievements();
+    },
+
+    onMatchFinished({ mode, result, placement, preferredFaction, isTournament }) {
+      const s = this.getState();
+      this.advanceDaily('play-2', 1);
+      if (mode === CONFIG.MODE_1V1 && result === 'win') {
+        s.counters.totalWins += 1;
+        this.advanceDaily('win-1v1', 1);
+      } else if (mode === CONFIG.MODE_8P) {
+        if (Number(placement) <= 4) this.advanceDaily('top4-8p', 1);
+        if (Number(placement) === 1) {
+          s.counters.totalWins += 1;
+          s.counters.top1Count8p += 1;
+        }
+      }
+      if (preferredFaction && !s.daily.factionsUsedToday.includes(preferredFaction)) {
+        s.daily.factionsUsedToday.push(preferredFaction);
+        this.advanceDaily('two-factions', s.daily.factionsUsedToday.length, true);
+      }
+      if (isTournament) {
+        s.counters.tournamentsPlayed += 1;
+      }
+      this.syncRankAchievement();
+      this.checkAchievements();
+    },
+
+    onTournamentWon() {
+      const s = this.getState();
+      s.counters.tournamentWins += 1;
+      this.advanceDaily('win-tourney', 1);
+      this.checkAchievements();
+    },
+  };
+
+  CLVT.Quests = Quests;
 
   // =========================================================================
   // CÀI ĐẶT NGƯỜI CHƠI (tốc độ mặc định ×1/×2/×4, bật/tắt số bay, nhạc nền — lưu localStorage)
@@ -348,6 +1164,9 @@
       showFloatText: true,
       bgmVolume: 0.5, // Mặc định 50% (Brief 6)
       bgmMuted: false,
+      sfxVolume: 0.5, // Mặc định 50% (Brief 8)
+      sfxMuted: false,
+      showBattleVfx: true, // Mặc định bật hiệu ứng hình ảnh khi đánh (Brief 8)
     };
   }
 
@@ -373,6 +1192,13 @@
         this.state.bgmVolume = Math.max(0, Math.min(1, this.state.bgmVolume));
       }
       this.state.bgmMuted = Boolean(this.state.bgmMuted);
+      if (typeof this.state.sfxVolume !== 'number' || Number.isNaN(this.state.sfxVolume)) {
+        this.state.sfxVolume = 0.5;
+      } else {
+        this.state.sfxVolume = Math.max(0, Math.min(1, this.state.sfxVolume));
+      }
+      this.state.sfxMuted = Boolean(this.state.sfxMuted);
+      this.state.showBattleVfx = this.state.showBattleVfx !== false;
       return this.state;
     },
 
@@ -426,6 +1252,30 @@
       this.save();
       return s;
     },
+
+    setSfxVolume(vol) {
+      const s = this.getState();
+      const v = Number(vol);
+      if (!Number.isNaN(v)) {
+        s.sfxVolume = Math.max(0, Math.min(1, v));
+        this.save();
+      }
+      return s;
+    },
+
+    setSfxMuted(muted) {
+      const s = this.getState();
+      s.sfxMuted = Boolean(muted);
+      this.save();
+      return s;
+    },
+
+    setShowBattleVfx(enabled) {
+      const s = this.getState();
+      s.showBattleVfx = Boolean(enabled);
+      this.save();
+      return s;
+    },
   };
 
   CLVT.Settings = Settings;
@@ -455,6 +1305,7 @@
       board: createEmptyBoard(),
       bench: new Array(CONFIG.BENCH_SLOTS).fill(null),
       shop: [],
+      shopLocked: false,
       inventory: [], // danh sách itemId trong kho đồ
       factionDropDone: false,
       // Trạng thái sảnh 8 người (Brief 5)
@@ -612,7 +1463,79 @@
     return candidates[candidates.length - 1];
   }
 
-  function rollShopFor(state, actor) {
+  function pickUniqueBotNicknames(count) {
+    const pool = (CONFIG.BOT_NICKNAMES || []).slice();
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = pool[i];
+      pool[i] = pool[j];
+      pool[j] = tmp;
+    }
+    const out = [];
+    for (let i = 0; i < count; i++) {
+      out.push(pool[i] || `ChiếnBinh${i + 1}`);
+    }
+    return out;
+  }
+
+  function pickAvatarForFaction(factionId) {
+    const units = DATA.UNITS.filter((u) => u.faction === factionId);
+    if (!units.length) return DATA.UNITS[0].id;
+    return units[Math.floor(Math.random() * units.length)].id;
+  }
+
+  function pickDisplayRankAroundPlayer() {
+    const rs = Rank.getState();
+    if (rs.inGatekeeperMatch) return 'Người Giữ Cửa';
+    const nonGateTiers = CONFIG.RANK_TIERS.filter((t) => !t.isGatekeeper);
+    const curTier = Rank.getCurrentTier(rs);
+    let idx = nonGateTiers.findIndex((t) => t.id === curTier.id);
+    if (idx === -1) idx = 0;
+    const delta = [-1, 0, 0, 1][Math.floor(Math.random() * 4)];
+    const targetIdx = Math.max(0, Math.min(nonGateTiers.length - 1, idx + delta));
+    const t = nonGateTiers[targetIdx];
+    if (t.isMaster) return 'Cao Thủ';
+    const div = 1 + Math.floor(Math.random() * t.divisions);
+    return `${t.name} ${formatDivision(t, div)}`;
+  }
+
+  function pickGuaranteedFactionUnit(factionId, level, tempPool) {
+    const odds = CONFIG.SHOP_ODDS_BY_LEVEL[level] || CONFIG.SHOP_ODDS_BY_LEVEL[CONFIG.START_LEVEL];
+    const tiers = [];
+    let totalWeight = 0;
+    for (let i = 0; i < odds.length; i++) {
+      const cost = i + 1;
+      const w = odds[i];
+      if (w <= 0) continue;
+      const cands = DATA.getUnitsByCost(cost).filter(
+        (u) => u.faction === factionId && (tempPool[u.id] || 0) > 0
+      );
+      if (cands.length > 0) {
+        tiers.push({ cands, weight: w });
+        totalWeight += w;
+      }
+    }
+    if (totalWeight <= 0) return null;
+    let roll = Math.random() * totalWeight;
+    let pickedCands = tiers[tiers.length - 1].cands;
+    for (let i = 0; i < tiers.length; i++) {
+      roll -= tiers[i].weight;
+      if (roll <= 0) {
+        pickedCands = tiers[i].cands;
+        break;
+      }
+    }
+    let totalCopies = 0;
+    pickedCands.forEach((u) => { totalCopies += tempPool[u.id]; });
+    let uRoll = Math.random() * totalCopies;
+    for (let i = 0; i < pickedCands.length; i++) {
+      uRoll -= tempPool[pickedCands[i].id];
+      if (uRoll <= 0) return pickedCands[i];
+    }
+    return pickedCands[pickedCands.length - 1];
+  }
+
+  function rollShopFor(state, actor, isRoundStartRoll = false) {
     const tempPool = Object.assign({}, state.pool);
     const slots = [];
 
@@ -634,6 +1557,28 @@
       });
     }
 
+    // Đảm bảo shop đầu vòng (Brief 9 Mục 6): chắc chắn >= 1 tướng thuộc phe đang chơi (tuân theo tỉ lệ giá cấp & bể còn bản sao)
+    if (isRoundStartRoll) {
+      const targetFaction = actor.isPlayer ? actor.preferredFaction : actor.mainFaction;
+      if (targetFaction && DATA.FACTIONS[targetFaction]) {
+        const hasFaction = slots.some((sl) => {
+          if (!sl) return false;
+          const u = DATA.getUnitById(sl.unitId);
+          return u && u.faction === targetFaction;
+        });
+        if (!hasFaction) {
+          const guaranteed = pickGuaranteedFactionUnit(targetFaction, actor.level, tempPool);
+          if (guaranteed) {
+            const replaceIdx = Math.floor(Math.random() * slots.length);
+            const oldSlot = slots[replaceIdx];
+            if (oldSlot) tempPool[oldSlot.unitId] = (tempPool[oldSlot.unitId] || 0) + 1;
+            tempPool[guaranteed.id] -= 1;
+            slots[replaceIdx] = { unitId: guaranteed.id, bought: false };
+          }
+        }
+      }
+    }
+
     actor.shop = slots;
     return slots;
   }
@@ -644,7 +1589,27 @@
   const Game = {
     state: null,
 
-    init(mode = CONFIG.MODE_1V1) {
+    prepareLobbyRoster(count = (CONFIG.LOBBY_8P_COUNT || 8) - 1) {
+      Rank.load();
+      const activeRankKey = Rank.getActiveBotRankKey();
+      const names = pickUniqueBotNicknames(count);
+      const factionIds = Object.keys(DATA.FACTIONS);
+      const roster = [];
+      for (let i = 0; i < count; i++) {
+        const mainFaction = factionIds[Math.floor(Math.random() * factionIds.length)];
+        roster.push({
+          id: `bot-${i + 1}`,
+          name: names[i],
+          mainFaction,
+          avatarUnitId: pickAvatarForFaction(mainFaction),
+          displayRankLabel: pickDisplayRankAroundPlayer(),
+          rankKey: activeRankKey,
+        });
+      }
+      return roster;
+    },
+
+    init(mode = CONFIG.MODE_1V1, options = {}) {
       nextUnitUid = 1;
       Rank.load();
       const gameMode = mode === CONFIG.MODE_8P ? CONFIG.MODE_8P : CONFIG.MODE_1V1;
@@ -653,7 +1618,14 @@
         (CONFIG.BOT_PROFILES_BY_RANK && CONFIG.BOT_PROFILES_BY_RANK[activeRankKey]) ||
         CONFIG.BOT_PROFILES_BY_RANK.sat;
 
-      const player = createActorState('player', 'Người chơi', true);
+      const playerDisplayName = CONFIG.PLAYER_DISPLAY_NAME || 'Nghĩa';
+      const preferredFaction =
+        options && options.preferredFaction && DATA.FACTIONS[options.preferredFaction]
+          ? options.preferredFaction
+          : null;
+
+      const player = createActorState('player', playerDisplayName, true);
+      player.preferredFaction = preferredFaction;
       const pool = createInitialPool();
       let participants = [];
       let primaryBot = null;
@@ -661,13 +1633,23 @@
       if (gameMode === CONFIG.MODE_8P) {
         participants.push(player);
         const botCount = (CONFIG.LOBBY_8P_COUNT || 8) - 1;
-        for (let i = 1; i <= botCount; i++) {
-          const b = createActorState(`bot-${i}`, `Bot ${i}`, false);
+        const roster =
+          options && Array.isArray(options.roster) && options.roster.length === botCount
+            ? options.roster
+            : this.prepareLobbyRoster(botCount);
+
+        for (let i = 0; i < botCount; i++) {
+          const rInfo = roster[i];
+          const b = createActorState(rInfo.id || `bot-${i + 1}`, rInfo.name, false);
           if (CLVT.Bot && CLVT.Bot.isImplemented) {
             CLVT.Bot.initBot(b, activeRankKey, true);
           }
-          const fInfo = b.mainFaction && DATA.FACTIONS[b.mainFaction];
-          b.name = fInfo ? `Bot ${i} (${fInfo.name})` : `Bot ${i}`;
+          if (rInfo.mainFaction && DATA.FACTIONS[rInfo.mainFaction]) {
+            b.mainFaction = rInfo.mainFaction;
+          }
+          b.name = rInfo.name;
+          b.avatarUnitId = rInfo.avatarUnitId || pickAvatarForFaction(b.mainFaction);
+          b.displayRankLabel = rInfo.displayRankLabel || pickDisplayRankAroundPlayer();
           if (botProfile.bonusStartGold > 0) {
             b.gold += botProfile.bonusStartGold;
           }
@@ -675,11 +1657,13 @@
         }
         primaryBot = participants[1];
       } else {
-        const botName =
-          activeRankKey === 'nguoi-giu-cua'
-            ? 'Người Giữ Cửa'
-            : `Bot (${botProfile.label})`;
-        primaryBot = createActorState('bot', botName, false);
+        const oppName = pickUniqueBotNicknames(1)[0];
+        primaryBot = createActorState('bot', oppName, false);
+        if (CLVT.Bot && CLVT.Bot.isImplemented) {
+          CLVT.Bot.initBot(primaryBot, activeRankKey, false);
+        }
+        primaryBot.avatarUnitId = pickAvatarForFaction(primaryBot.mainFaction);
+        primaryBot.displayRankLabel = pickDisplayRankAroundPlayer();
         if (botProfile.bonusStartGold > 0) {
           primaryBot.gold += botProfile.bonusStartGold;
         }
@@ -689,14 +1673,15 @@
       const startLog =
         gameMode === CONFIG.MODE_8P
           ? activeRankKey === 'nguoi-giu-cua'
-            ? 'VÁN QUA CỔNG 8 NGƯỜI! Xếp hạng Top 3 trở lên trước 7 Bot Giữ Cửa để lên Cao Thủ! Vòng 1 (PvE): Mua tướng, đặt lên bàn rồi bấm Đấu!'
-            : 'Chế độ 8 người (1 bạn + 7 Bot) — Bể tướng dùng chung! Vòng 1 (PvE): Mua tướng, đặt lên bàn rồi bấm Đấu!'
+            ? 'VÁN QUA CỔNG 8 NGƯỜI! Xếp hạng Top 3 trở lên để lên Cao Thủ! Vòng 1 (PvE): Mua tướng, đặt lên bàn rồi bấm Đấu!'
+            : 'Chế độ 8 người — Bể tướng dùng chung! Vòng 1 (PvE): Mua tướng, đặt lên bàn rồi bấm Đấu!'
           : activeRankKey === 'nguoi-giu-cua'
-          ? 'VÁN QUA CỔNG! Thắng Người Giữ Cửa để thăng hạng Cao Thủ! Vòng 1 (PvE): Mua tướng, đặt lên bàn rồi bấm Đấu!'
+          ? 'VÁN QUA CỔNG! Thắng ván này để thăng hạng Cao Thủ! Vòng 1 (PvE): Mua tướng, đặt lên bàn rồi bấm Đấu!'
           : 'Vòng 1 (PvE): Mua tướng, đặt lên bàn cờ rồi bấm Đấu!';
 
       this.state = {
         mode: gameMode, // '1v1' | '8p'
+        preferredFaction,
         round: 1,
         phase: 'prep', // 'prep' | 'battle' | 'gameover'
         gameResult: null,
@@ -711,25 +1696,25 @@
         scoutingId: null, // id bên đang xem đội hình ở giai đoạn chuẩn bị (null = bàn của mình)
         selected: null, // { zone: 'bench'|'board', index?, row?, col? }
         selectedItemIndex: null, // index trong player.inventory đang chọn để gắn
-        pendingItemPick: null, // [compId1, compId2, compId3] sau khi thắng Boss
+        pendingItemPick: null, // Brief 9: luôn null (rơi đồ ngẫu nhiên thẳng vào kho)
         playerMatchStats: {}, // { [unitId]: { unitId, name, star, items, damageDealt, damageTaken, healingDone } }
+        triggeredHiddenKeys: {}, // Theo dõi kích ẩn đã kích trong ván để ghi thành tựu (Brief 11)
         lastLog: startLog,
       };
 
-      // Roll shop ban đầu từ bể chung cho mọi bên & cho các bot chuẩn bị vòng 1
-      rollShopFor(this.state, player);
+      // Roll shop đầu vòng từ bể chung cho mọi bên (có áp dụng đảm bảo phe) & cho các bot chuẩn bị vòng 1
+      rollShopFor(this.state, player, true);
       if (gameMode === CONFIG.MODE_8P) {
         for (let i = 1; i < participants.length; i++) {
           const b = participants[i];
-          rollShopFor(this.state, b);
+          rollShopFor(this.state, b, true);
           if (CLVT.Bot && CLVT.Bot.isImplemented) {
             CLVT.Bot.takePrepTurn(this, b);
           }
         }
       } else {
-        rollShopFor(this.state, primaryBot);
+        rollShopFor(this.state, primaryBot, true);
         if (CLVT.Bot && CLVT.Bot.isImplemented) {
-          CLVT.Bot.initBot(primaryBot, activeRankKey);
           CLVT.Bot.takePrepTurn(this, primaryBot);
         }
       }
@@ -1226,7 +2211,11 @@
       }
 
       if (actor.id === 'player') this.state.lastLog = msg;
-      return { ok: true, message: msg, instance, benchIndex: emptyBenchIndex, merges };
+      const mergedStar = merges.length > 0 ? merges[merges.length - 1].newStar : 0;
+      if (actor.isPlayer && mergedStar >= 3) {
+        Quests.onThreeStarCreated();
+      }
+      return { ok: true, message: msg, instance, benchIndex: emptyBenchIndex, merges, mergedStar };
     },
 
     sellUnit(actor, location) {
@@ -1276,6 +2265,16 @@
       return { ok: true, message: msg };
     },
 
+    toggleShopLock(actor = this.state.player) {
+      if (!actor || !actor.isPlayer) return { ok: false, message: 'Không thể khoá shop.' };
+      actor.shopLocked = !actor.shopLocked;
+      const msg = actor.shopLocked
+        ? 'Đã KHOÁ cửa hàng (sang vòng sau giữ nguyên các ô chưa mua).'
+        : 'Đã MỞ KHOÁ cửa hàng (sang vòng sau sẽ tự làm mới).';
+      this.state.lastLog = msg;
+      return { ok: true, shopLocked: actor.shopLocked, message: msg };
+    },
+
     buyXp(actor) {
       if (actor.level >= CONFIG.MAX_LEVEL) {
         return { ok: false, message: `Đã đạt cấp tối đa (Lv.${CONFIG.MAX_LEVEL}).` };
@@ -1304,8 +2303,19 @@
 
     calculateHpLoss(round, opponentSurvivingStars, isDraw = false) {
       const base = this.getRoundBaseDamage(round);
-      const raw = (isDraw ? base * 2 : base) + Math.max(0, opponentSurvivingStars);
-      return Math.min(CONFIG.MAX_HP_LOSS_PER_ROUND, raw);
+      // Brief 7: bỏ giới hạn trừ tối đa 20/vòng; Hoà nhân đôi phần mốc vòng + tướng địch còn sống
+      return (isDraw ? base * 2 : base) + Math.max(0, opponentSurvivingStars);
+    },
+
+    getPveSurvivingDamage(round, battleState) {
+      if (this.isBossRound(round)) {
+        return CONFIG.PVE_BOSS_SURVIVING_DAMAGE || 3;
+      }
+      if (this.isMiniPveRound(round)) {
+        return Math.max(0, battleState ? battleState.enemySurvivingStars : 0);
+      }
+      // Vòng 1 (Quái Hoang): mỗi quái nhỏ còn sống = 1 máu
+      return Math.max(1, battleState ? battleState.enemySurvivingStars : CONFIG.PVE_MINION_SURVIVING_DAMAGE || 1);
     },
 
     applyEconomyForActor(actor, outcome, isPve, isBoss, isMiniPve) {
@@ -1361,37 +2371,31 @@
 
     grantPveDrops(actor, round, outcome) {
       const dropped = [];
-      let pickChoices = null;
-      if (outcome !== 'win') return { dropped, pickChoices };
+      if (outcome !== 'win') return { dropped, pickChoices: null };
 
-      if (round === 1) {
-        // Thắng V1: chắc chắn rơi 1 trang bị phe ngẫu nhiên (duy nhất cả ván) + chọn 1 trong 3 linh kiện
-        if (!actor.factionDropDone) {
-          actor.factionDropDone = true;
-          const fItem = pickRandom(DATA.ITEMS_BY_TYPE.faction);
-          if (fItem) {
-            actor.inventory.push(fItem.id);
-            dropped.push(fItem.id);
-          }
-        }
-        pickChoices = rollComponentChoices(CONFIG.BOSS_PICK_CHOICES || 3);
-      } else if (this.isBossRound(round)) {
-        // Thắng Boss 5/10/15/20/25/30: chọn 1 trong 3 linh kiện
-        pickChoices = rollComponentChoices(CONFIG.BOSS_PICK_CHOICES || 3);
-      } else if (this.isMiniPveRound(round)) {
-        // Thắng Quái nhỏ 3/7/13/17/23/27: rơi thẳng 2 món ngẫu nhiên từ linh kiện + món ghép (không có đồ phe)
-        const poolItems = DATA.ITEMS_BY_TYPE.component.concat(DATA.ITEMS_BY_TYPE.combined);
-        const count = CONFIG.PVE_MINI_DROP_COUNT || 2;
-        for (let i = 0; i < count; i++) {
-          const it = pickRandom(poolItems);
-          if (it) {
-            actor.inventory.push(it.id);
-            dropped.push(it.id);
-          }
+      // Brief 9 Mục 5.2: bỏ hoàn toàn chọn 1-trong-3; toàn bộ rơi thẳng ngẫu nhiên vào kho
+      const normalPool = DATA.ITEMS_BY_TYPE.component.concat(DATA.ITEMS_BY_TYPE.combined);
+      if (round === 1 && !actor.factionDropDone) {
+        // V1: chắc chắn 1 trang bị phe ngẫu nhiên (duy nhất cả ván)
+        actor.factionDropDone = true;
+        const fItem = pickRandom(DATA.ITEMS_BY_TYPE.faction);
+        if (fItem) {
+          actor.inventory.push(fItem.id);
+          dropped.push(fItem.id);
         }
       }
 
-      return { dropped, pickChoices };
+      const normalCount =
+        (CONFIG.PVE_NORMAL_DROP_BY_ROUND && CONFIG.PVE_NORMAL_DROP_BY_ROUND[round]) || 0;
+      for (let i = 0; i < normalCount; i++) {
+        const it = pickRandom(normalPool);
+        if (it) {
+          actor.inventory.push(it.id);
+          dropped.push(it.id);
+        }
+      }
+
+      return { dropped, pickChoices: null };
     },
 
     simulateBotPveRoundFor(bot, round) {
@@ -1417,10 +2421,10 @@
           bot.inventory.push(chosen);
         }
       } else {
-        // Bot thua quái PvE cũng bị trừ máu đúng luật
+        // Bot thua quái PvE cũng bị trừ máu đúng luật Brief 7 (Boss = 3 máu, quái nhỏ = 1 máu/con)
         hpLoss = this.calculateHpLoss(
           round,
-          isMini ? sim.enemySurvivingStars : 1,
+          this.getPveSurvivingDamage(round, sim),
           sim.outcome === 'draw'
         );
       }
@@ -1635,7 +2639,7 @@
     simulateRemainingLobbyToEnd(startRound) {
       const s = this.state;
       let simRound = startRound;
-      const maxSimRound = Math.max(60, startRound + 40);
+      const maxSimRound = Math.max(120, startRound + 90);
 
       while (simRound < maxSimRound) {
         const alive = s.participants.filter((p) => p.alive);
@@ -1649,7 +2653,7 @@
         const anyPve = isPve || isMiniPve;
 
         alive.forEach((b) => {
-          rollShopFor(s, b);
+          rollShopFor(s, b, true);
           if (CLVT.Bot && CLVT.Bot.isImplemented) {
             CLVT.Bot.takePrepTurn(this, b);
           }
@@ -1741,6 +2745,9 @@
       const anyPve = isPve || isMiniPve;
       const outcome = playerBattleState.outcome;
 
+      // Ghi nhận thành tựu kích ẩn phe/nghề & thắng boss (Brief 11)
+      this.trackPlayerRoundQuests(player.board, isBoss, outcome);
+
       const alive = s.participants.filter((p) => p.alive);
       const roundOutcomes = new Map();
       const rawHpMap = new Map();
@@ -1751,8 +2758,8 @@
       let playerOppName = s.bot ? s.bot.name : 'Địch';
 
       if (anyPve) {
-        // 1. Trận PvE của người chơi
-        const surv = isMiniPve ? playerBattleState.enemySurvivingStars : 1;
+        // 1. Trận PvE của người chơi (Boss = 3 máu, quái nhỏ = 1 máu/con)
+        const surv = this.getPveSurvivingDamage(currentRound, playerBattleState);
         if (outcome === 'lose') {
           playerHpLoss = this.calculateHpLoss(currentRound, surv, false);
         } else if (outcome === 'draw') {
@@ -1853,8 +2860,9 @@
         });
       }
 
-      // Chụp bảng thống kê tướng của người chơi trước khi có thể trả tướng về bể nếu bị loại
+      // Chụp bảng thống kê tướng & ảnh chụp đội hình cuối ván của người chơi trước khi trả tướng về bể
       const summaryBeforeElim = this.getMatchSummaryList();
+      const playerBoardSnapshotBeforeElim = this.cloneBoardSnapshot(player.board);
 
       // Xử lý loại & trả tướng về bể chung
       const eliminatedNow = this.processEliminations8p(currentRound, rawHpMap);
@@ -1880,6 +2888,35 @@
         s.finalStandings = this.getStandings();
         s.cachedMatchSummary = summaryBeforeElim;
         s.rankUpdate = Rank.recordMatchResult8p(s.playerPlacement);
+        const usedUnits8p = Object.keys(s.playerMatchStats || {});
+        const mvp8p = summaryBeforeElim && summaryBeforeElim.length ? summaryBeforeElim[0].unitId : null;
+        MatchHistory.recordMatch({
+          mode: CONFIG.MODE_8P,
+          result: s.gameResult,
+          placement: s.playerPlacement,
+          round: currentRound,
+          deltaPoints: s.rankUpdate.deltaPoints,
+          gatekeeperOutcome: s.rankUpdate.gatekeeperOutcome,
+          preferredFaction: s.preferredFaction || null,
+          usedUnits: usedUnits8p,
+          mvpUnitId: mvp8p,
+          isTournament: Tournament.isActive(),
+        });
+        BoardSnapshots.record(playerBoardSnapshotBeforeElim, {
+          mode: CONFIG.MODE_8P,
+          result: s.gameResult,
+          placement: s.playerPlacement,
+          hp: player.hp,
+          round: currentRound,
+          isTournamentWin: false,
+        });
+        Quests.onMatchFinished({
+          mode: CONFIG.MODE_8P,
+          result: s.gameResult,
+          placement: s.playerPlacement,
+          preferredFaction: s.preferredFaction || null,
+          isTournament: Tournament.isActive(),
+        });
 
         const endMsg =
           s.playerPlacement === 1
@@ -1926,7 +2963,9 @@
       s.selectedItemIndex = null;
 
       remainingAlive.forEach((p) => {
-        rollShopFor(s, p);
+        if (!p.isPlayer || !p.shopLocked) {
+          rollShopFor(s, p, true);
+        }
         if (!p.isPlayer && CLVT.Bot && CLVT.Bot.isImplemented) {
           CLVT.Bot.takePrepTurn(this, p);
         }
@@ -2048,11 +3087,13 @@
       const anyPve = isPve || isMiniPve;
       const outcome = battleState.outcome;
 
+      this.trackPlayerRoundQuests(player.board, isBoss, outcome);
+
       let playerHpLoss = 0;
       let botHpLoss = 0;
 
       if (anyPve) {
-        const surv = isMiniPve ? battleState.enemySurvivingStars : 1;
+        const surv = this.getPveSurvivingDamage(currentRound, battleState);
         if (outcome === 'lose') {
           playerHpLoss = this.calculateHpLoss(currentRound, surv, false);
         } else if (outcome === 'draw') {
@@ -2097,6 +3138,34 @@
 
         const rankUpdate = Rank.recordMatchResult(this.state.gameResult);
         this.state.rankUpdate = rankUpdate;
+        const sum1v1 = this.getMatchSummaryList();
+        MatchHistory.recordMatch({
+          mode: CONFIG.MODE_1V1,
+          result: this.state.gameResult,
+          placement: null,
+          round: currentRound,
+          deltaPoints: rankUpdate.deltaPoints,
+          gatekeeperOutcome: rankUpdate.gatekeeperOutcome,
+          preferredFaction: this.state.preferredFaction || null,
+          usedUnits: Object.keys(this.state.playerMatchStats || {}),
+          mvpUnitId: sum1v1.length ? sum1v1[0].unitId : null,
+          isTournament: false,
+        });
+        BoardSnapshots.record(player.board, {
+          mode: CONFIG.MODE_1V1,
+          result: this.state.gameResult,
+          placement: null,
+          hp: player.hp,
+          round: currentRound,
+          isTournamentWin: false,
+        });
+        Quests.onMatchFinished({
+          mode: CONFIG.MODE_1V1,
+          result: this.state.gameResult,
+          placement: null,
+          preferredFaction: this.state.preferredFaction || null,
+          isTournament: false,
+        });
 
         const endMsg =
           this.state.gameResult === 'win'
@@ -2134,8 +3203,10 @@
       this.state.phase = 'prep';
       this.state.selected = null;
       this.state.selectedItemIndex = null;
-      rollShopFor(this.state, player);
-      rollShopFor(this.state, bot);
+      if (!player.shopLocked) {
+        rollShopFor(this.state, player, true);
+      }
+      rollShopFor(this.state, bot, true);
 
       if (CLVT.Bot && CLVT.Bot.isImplemented) {
         CLVT.Bot.takePrepTurn(this);
@@ -2188,6 +3259,82 @@
         ...pEco,
         message: msg,
       };
+    },
+
+    trackPlayerRoundQuests(board, isBoss, outcome) {
+      if (!this.state) return;
+      if (isBoss && outcome === 'win') {
+        Quests.onBossRoundWon();
+      }
+      const syn = this.computeSynergies(board);
+      const seen = this.state.triggeredHiddenKeys || (this.state.triggeredHiddenKeys = {});
+      Object.values(syn.factions || {}).forEach((f) => {
+        if (f.hiddenActive && !seen[`f_${f.id}`]) {
+          seen[`f_${f.id}`] = true;
+          Quests.onHiddenSynergyTriggered(true);
+        }
+      });
+      Object.values(syn.classes || {}).forEach((c) => {
+        if (c.hiddenActive && !seen[`c_${c.id}`]) {
+          seen[`c_${c.id}`] = true;
+          Quests.onHiddenSynergyTriggered(false);
+        }
+      });
+    },
+
+    // Xây đội hình mẫu hợp lý theo phe cho chế độ Luyện tập (Brief 10 Mục 3.3)
+    buildPresetTeamForFaction(factionId) {
+      const board = createEmptyBoard();
+      const roster = DATA.UNITS.filter((u) => u.faction === factionId);
+      if (!roster.length) return board;
+
+      const fourCost = roster.find((u) => u.cost === 4) || roster[roster.length - 1];
+      const frontClasses = ['thuan-ve', 'dau-tuong', 'hoa-linh'];
+      const fronts = roster.filter((u) => u.id !== fourCost.id && frontClasses.includes(u.classId));
+      const backs = roster.filter((u) => u.id !== fourCost.id && !frontClasses.includes(u.classId));
+
+      // Chọn 6 tướng (gồm chỉ huy 4 vàng + tiền tuyến + hàng sau), kích hoạt synergy phe
+      const pickedFront = fronts.slice(0, 3);
+      const pickedBack = backs.slice(0, 2);
+      const picked = [];
+      pickedFront.forEach((u) => picked.push({ u, front: true }));
+      pickedBack.forEach((u) => picked.push({ u, front: false }));
+      // Bổ sung cho đủ 5 tướng thường trước khi thêm chỉ huy 4 vàng
+      roster.forEach((u) => {
+        if (picked.length < 5 && u.id !== fourCost.id && !picked.some((p) => p.u.id === u.id)) {
+          picked.push({ u, front: frontClasses.includes(u.classId) });
+        }
+      });
+      picked.push({ u: fourCost, front: frontClasses.includes(fourCost.classId), isCommander: true });
+
+      const factionItem = DATA.ITEMS.find((it) => it.type === 'faction' && it.faction === factionId);
+      const frontCols = [3, 5, 4, 2, 6];
+      const backCols = [4, 2, 6, 1, 7];
+      let fIdx = 0;
+      let bIdx = 0;
+
+      picked.forEach((entry) => {
+        const items = [];
+        if (entry.isCommander) {
+          if (factionItem) items.push(factionItem.id);
+          items.push('dai-kiem-doan-thien');
+        } else if (entry.front && fIdx === 0) {
+          items.push('giap-son-than');
+        }
+        const star = entry.isCommander ? 2 : entry.u.cost >= 3 ? 2 : 1;
+        const inst = createUnitInstance(entry.u.id, star, items);
+        if (entry.front) {
+          const col = frontCols[fIdx % frontCols.length];
+          board[0][col] = inst;
+          fIdx++;
+        } else {
+          const col = backCols[bIdx % backCols.length];
+          board[3][col] = inst;
+          bIdx++;
+        }
+      });
+
+      return board;
     },
 
     getSelectedInstance() {

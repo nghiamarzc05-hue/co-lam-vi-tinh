@@ -9,21 +9,21 @@
     // --- Bàn cờ & Hàng chờ ---
     BOARD_ROWS_PER_SIDE: 4,
     BOARD_COLS: 9,
-    BENCH_SLOTS: 8,
+    BENCH_SLOTS: 10,
 
     // --- Cấp độ & Kinh nghiệm ---
     START_LEVEL: 3,
     MAX_LEVEL: 9,
-    AUTO_XP_PER_ROUND: 2,
+    AUTO_XP_PER_ROUND: 4, // Brief 10: +2 -> +4 XP tự động mỗi vòng
     BUY_XP_COST: 4,
     BUY_XP_AMOUNT: 4,
     XP_TO_NEXT_LEVEL: {
-      3: 6,
-      4: 10,
-      5: 16,
-      6: 24,
-      7: 34,
-      8: 46,
+      3: 4,
+      4: 8,
+      5: 14,
+      6: 22,
+      7: 32,
+      8: 44,
     },
 
     // --- Shop ---
@@ -95,19 +95,21 @@
     // (Chỉ Bò Cạp Hoàng Kim 3% maxHP/s và Nhện Chúa V5 2% maxHP/s tính theo % HP tối đa)
     DEFAULT_POISON_ATK_RATIO: 0.20,
 
-    // --- Máu người chơi & Sát thương vòng ---
-    START_HP: 20,
-    MAX_HP_LOSS_PER_ROUND: 20,
+    // --- Máu người chơi & Sát thương vòng (Brief 7: Máu 100, bỏ trần 20) ---
+    START_HP: 100,
     STAR_PLAYER_DAMAGE: {
       1: 1,
       2: 2,
       3: 3,
     },
+    PVE_BOSS_SURVIVING_DAMAGE: 3, // Boss tính như 1 tướng 3 sao (3 máu)
+    PVE_MINION_SURVIVING_DAMAGE: 1, // Mỗi quái nhỏ còn sống = 1 máu
     ROUND_DAMAGE_MILESTONES: [
-      { minRound: 1, maxRound: 5, baseDamage: 0 },
-      { minRound: 6, maxRound: 10, baseDamage: 1 },
-      { minRound: 11, maxRound: 15, baseDamage: 2 },
-      { minRound: 16, maxRound: Infinity, baseDamage: 3 },
+      { minRound: 1, maxRound: 5, baseDamage: 1 },
+      { minRound: 6, maxRound: 10, baseDamage: 3 },
+      { minRound: 11, maxRound: 15, baseDamage: 5 },
+      { minRound: 16, maxRound: 20, baseDamage: 8 },
+      { minRound: 21, maxRound: Infinity, baseDamage: 10 },
     ],
 
     // --- Synergy Phe (mốc 3-4-5) ---
@@ -153,29 +155,29 @@
         name: 'Slime Rừng Lam',
         isBoss: false,
         sizeCells: 1,
-        hp: 600,
-        atk: 40,
+        hp: 800,
+        atk: 48,
         armor: 5,
         atkSpeed: 0.7,
         range: 1,
         special: {
           type: 'split-on-death',
           count: 2,
-          childHp: 150,
+          childHp: 200,
           childAtk: 25,
           childArmor: 0,
           maxSplits: 1,
         },
-        desc: 'Chết tách thành 2 Slime nhỏ (HP 150), 1 lần.',
+        desc: 'Chết tách thành 2 Slime nhỏ (HP 200), 1 lần.',
       },
       5: {
         id: 'nhen-chua-sa-mac',
         name: 'Nhện Chúa Sa Mạc',
         isBoss: true,
         sizeCells: 1,
-        hp: 1200,
-        atk: 70,
-        armor: 10,
+        hp: 1600,
+        atk: 82,
+        armor: 12,
         atkSpeed: 0.8,
         range: 1,
         special: {
@@ -190,9 +192,9 @@
         name: 'Rắn Biển Sâu',
         isBoss: true,
         sizeCells: 1,
-        hp: 2000,
-        atk: 95,
-        armor: 15,
+        hp: 2700,
+        atk: 110,
+        armor: 18,
         atkSpeed: 0.75,
         range: 2,
         special: {
@@ -209,8 +211,8 @@
         name: 'Golem Băng Hàn',
         isBoss: true,
         sizeCells: 1,
-        hp: 3000,
-        atk: 120,
+        hp: 4000,
+        atk: 138,
         armor: 35,
         atkSpeed: 0.65,
         range: 1,
@@ -284,16 +286,181 @@
     DODGE_MAX_CAP: 0.60, // Trần né tối đa 60% (đề xuất của Út)
     CC_MIN_DURATION_SEC: 0.3, // Khống chế sau giảm làm tròn 0.1s, tối thiểu 0.3s (đề xuất của Út)
     BOSS_PICK_CHOICES: 3,
-    PVE_MINI_ROUNDS: [3, 7, 13, 17, 23, 27],
+    // Brief 9: bỏ vòng quái nhỏ V3 & V7 (chuyển thành PvP thường)
+    PVE_MINI_ROUNDS: [13, 17, 23, 27],
     PVE_MINI_WIN_GOLD: 3,
-    PVE_MINI_DROP_COUNT: 2,
+    PVE_MINI_DROP_COUNT: 1,
+    // Số món thường ngẫu nhiên rơi khi thắng từng vòng quái (Brief 9 Mục 5.2)
+    PVE_NORMAL_DROP_BY_ROUND: {
+      1: 1,  // V1: 1 đồ phe chắc chắn + 1 món thường
+      5: 1,
+      10: 1,
+      13: 1,
+      15: 2,
+      17: 1,
+      20: 1,
+      23: 1,
+      25: 2,
+      27: 1,
+      30: 2,
+    },
     PVE_MINI_WAVES: {
-      3: { id: 'mini-slime', name: 'Bầy Slime Con', hp: 250, atk: 30, armor: 3, atkSpeed: 0.75, range: 1, count: 3 },
-      7: { id: 'mini-nhen', name: 'Bầy Nhện Con', hp: 500, atk: 50, armor: 5, atkSpeed: 0.8, range: 1, count: 3 },
-      13: { id: 'mini-ran', name: 'Bầy Rắn Biển Con', hp: 900, atk: 70, armor: 8, atkSpeed: 0.8, range: 1, count: 3 },
+      13: { id: 'mini-ran', name: 'Bầy Rắn Biển Con', hp: 1250, atk: 82, armor: 10, atkSpeed: 0.8, range: 1, count: 3 },
       17: { id: 'mini-golem', name: 'Bầy Golem Băng Con', hp: 1300, atk: 85, armor: 15, atkSpeed: 0.7, range: 1, count: 3 },
       23: { id: 'mini-rong', name: 'Bầy Rồng Con Hoang', hp: 1800, atk: 110, armor: 12, atkSpeed: 0.8, range: 1, count: 3 },
       27: { id: 'mini-quy', name: 'Bầy Quỷ Con Hỗn Mang', hp: 2400, atk: 135, armor: 15, atkSpeed: 0.85, range: 1, count: 3 },
+    },
+
+    // --- Tên hiển thị người chơi & 120 Nickname Bot (Brief 9 + Brief 11 Mục 3) ---
+    PLAYER_DISPLAY_NAME: 'Nghĩa',
+    LOBBY_BOT_REVEAL_MS: 300, // Nhịp xuất hiện từng ô bot trong phòng chờ (~0.3s/ô)
+    BOT_NICKNAMES: [
+      'Tiến_Kĩ_năng', 'Cáo_giản_dị', '_đức.anh.', 'BéMây', 'KenShin99', 'HổBáoĐen',
+      'MèoLười', 'SóiĐêm', 'KaitoVN', 'LunaX', 'BánhMìChả', 'TràSữa',
+      'ĐạiCaX', 'PhongBa', 'TiểuHổ', 'MưaRào', 'AnhHùngBànPhím', 'CuaHoàngĐế',
+      'GàChiến', 'BóngMa', 'ĐôngLào', 'MịNương', 'ThạchSanh', 'LạcTrôi',
+      'VôDanhKiếm', 'KiếmKhách', 'NắngChiều', 'BắpNgô', 'ThợSănĐêm', 'CôBaSàiGòn',
+      'ÔngKẹ', 'HuyềnThoạiSống', 'ChanhSả', 'TíNị', 'MèoĐen', 'RồngCon',
+      'SóiCôĐộc', 'HổMangChúa', 'ĐạiBàngĐen', 'CáMậpTrắng', 'BáoSăn', 'LinhMiêu',
+      'DiềuHâu', 'ÓĐen', 'QuạĐen', 'CúĐêm', 'DơiQuỷ', 'NhệnĐộc',
+      'BọCạpVàng', 'RắnHổMang', 'TrănGấm', 'CáSấuĐầmLầy', 'KhủngLongCon', 'TêGiácMộtSừng',
+      'VoiMaMút', 'GấuBắcCực', 'ThỏTuyết', 'NaiSừngTấm', 'HươuSao', 'KhỉVàng',
+      'CáoChínĐuôi', 'MèoTamThể', 'ChóCỏ', 'GàTre', 'VịtBầu', 'NgỗngTrời',
+      'CôngXanh', 'PhượngHoàng', 'KỳLânBé', 'RồngXanh', 'LongVương', 'HắcKỳLân',
+      'ThiênMã', 'PegasusVN', 'BánhXèo', 'PhởBò', 'BúnChả', 'CơmTấm',
+      'HủTiếu', 'MìÝ', 'XôiGà', 'ChèBaMàu', 'CàPhêSữa', 'TràĐá',
+      'NướcMía', 'SinhTốBơ', 'KemDâu', 'BánhFlan', 'KẹoKéo', 'ÔMai',
+      'HạtDẻ', 'KhoaiLang', 'BắpNướng', 'SữaChua', 'ĐậuPhộng', 'MèXửng',
+      'ThánhNhọ', 'VuaMayMắn', 'KẻMayMắn', 'NgườiHùngThầmLặng', 'BóngĐêm', 'ÁnhSao',
+      'MặtTrăng', 'MặtTrời', 'SaoBăng', 'ThiênHà', 'VũTrụ', 'HốĐen',
+      'SiêuTânTinh', 'BắcCựcTinh', 'MâyTrắng', 'GióLốc', 'SấmSét', 'TiaChớp',
+      'BãoTố', 'CầuVồng', 'HoàngHôn', 'BìnhMinh', 'NửaĐêm', 'ChạngVạng',
+    ],
+
+    // --- Đội hình của tôi, Ảnh chụp Bóng ma & Nhiệm vụ / Thành tựu (Brief 11) ---
+    PRESETS_STORAGE_KEY: 'clvt_player_presets_v1',
+    PRESETS_MAX_COUNT: 10,
+    SNAPSHOTS_STORAGE_KEY: 'clvt_board_snapshots_v1',
+    SNAPSHOTS_MAX_COUNT: 20,
+    QUESTS_STORAGE_KEY: 'clvt_quests_v1',
+    DAILY_QUESTS_COUNT: 3,
+    DAILY_QUEST_POINTS: 10,
+    DAILY_ALL_CLEAR_BONUS: 15,
+    AVATAR_FRAMES: [
+      { id: 'none', name: 'Mặc định', minPoints: 0, color: '#94a3b8' },
+      { id: 'dong', name: 'Khung Đồng', minPoints: 50, color: '#cd7f32' },
+      { id: 'bac', name: 'Khung Bạc', minPoints: 120, color: '#cbd5e1' },
+      { id: 'vang', name: 'Khung Vàng', minPoints: 220, color: '#fbbf24' },
+      { id: 'bach-kim', name: 'Khung Bạch Kim', minPoints: 350, color: '#38bdf8' },
+      { id: 'kim-cuong', name: 'Khung Kim Cương', minPoints: 500, color: '#a78bfa' },
+    ],
+    DAILY_QUEST_POOL: [
+      { id: 'play-2', title: 'Đấu 2 ván bất kỳ (Đấu đơn hoặc 8 người)', target: 2 },
+      { id: 'win-1v1', title: 'Thắng 1 ván Đấu đơn', target: 1 },
+      { id: 'top4-8p', title: 'Đạt hạng 4 trở lên trong 1 ván Đấu 8 người', target: 1 },
+      { id: 'trigger-hidden', title: 'Kích hoạt 1 kích ẩn phe trong 1 ván', target: 1 },
+      { id: 'create-3star', title: 'Tạo 1 tướng 3 sao', target: 1 },
+      { id: 'win-3-boss', title: 'Thắng 3 vòng boss quái trong ngày', target: 3 },
+      { id: 'two-factions', title: 'Dùng 2 phe đã chọn khác nhau trong 2 ván', target: 2 },
+      { id: 'win-tourney', title: 'Vô địch 1 Giải đấu (hạng 1 chung cuộc)', target: 1, requireTournamentHistory: true },
+    ],
+    ACHIEVEMENT_GROUPS: [
+      {
+        id: 'total-wins',
+        name: 'Chiến thắng tổng',
+        counterKey: 'totalWins',
+        titleReward: 'Chiến Tướng',
+        milestones: [
+          { target: 10, points: 10 },
+          { target: 50, points: 20 },
+          { target: 100, points: 30 },
+          { target: 250, points: 50 },
+        ],
+      },
+      {
+        id: 'top1-8p',
+        name: 'Hạng 1 Đấu 8 người',
+        counterKey: 'top1Count8p',
+        titleReward: 'Vua Cờ',
+        milestones: [
+          { target: 1, points: 10 },
+          { target: 10, points: 20 },
+          { target: 25, points: 30 },
+          { target: 50, points: 50 },
+        ],
+      },
+      {
+        id: 'tourney-wins',
+        name: 'Vô địch Giải đấu',
+        counterKey: 'tournamentWins',
+        titleReward: 'Quán Quân',
+        milestones: [
+          { target: 1, points: 15 },
+          { target: 5, points: 30 },
+          { target: 15, points: 50 },
+        ],
+      },
+      {
+        id: 'three-stars',
+        name: 'Tạo tướng 3 sao',
+        counterKey: 'threeStarsCreated',
+        titleReward: 'Bậc Thầy Lên Sao',
+        milestones: [
+          { target: 10, points: 10 },
+          { target: 50, points: 20 },
+          { target: 150, points: 40 },
+        ],
+      },
+      {
+        id: 'hidden-triggers',
+        name: 'Kích hoạt kích ẩn',
+        counterKey: 'hiddenTriggers',
+        titleReward: 'Kẻ Đánh Thức',
+        milestones: [
+          { target: 5, points: 10 },
+          { target: 25, points: 20 },
+          { target: 75, points: 40 },
+        ],
+      },
+      {
+        id: 'boss-wins',
+        name: 'Thắng vòng Boss quái',
+        counterKey: 'bossWins',
+        titleReward: 'Thợ Săn Boss',
+        milestones: [
+          { target: 10, points: 10 },
+          { target: 50, points: 20 },
+          { target: 150, points: 40 },
+        ],
+      },
+      {
+        id: 'rank-reached',
+        name: 'Đạt mốc Rank',
+        counterKey: 'maxRankReached',
+        titleReward: 'Cao Thủ Lam Vi',
+        milestones: [
+          { target: 2, points: 10, label: 'Bạc' },
+          { target: 3, points: 20, label: 'Vàng' },
+          { target: 4, points: 30, label: 'Bạch Kim' },
+          { target: 5, points: 40, label: 'Kim Cương' },
+          { target: 7, points: 60, label: 'Cao Thủ' },
+        ],
+      },
+    ],
+
+    // --- Lịch sử đấu & Giải đấu nhỏ (Brief 8 + 10) ---
+    HISTORY_STORAGE_KEY: 'clvt_match_history_v1',
+    HISTORY_MAX_ENTRIES: 100,
+    TOURNAMENT_MATCH_COUNT: 3,
+    TOURNAMENT_POINTS_BY_PLACEMENT: {
+      1: 8,
+      2: 7,
+      3: 6,
+      4: 5,
+      5: 4,
+      6: 3,
+      7: 2,
+      8: 1,
     },
 
     // --- Hệ Rank & Bot theo Rank (Brief 3 + Brief 5 bảng điểm theo Rank) ---

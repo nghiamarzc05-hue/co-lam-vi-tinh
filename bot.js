@@ -208,6 +208,21 @@
     let fIdx = 0;
     let bIdx = 0;
 
+    const placeSafe = (prefRow, prefCol, inst) => {
+      if (!bot.board[prefRow][prefCol]) {
+        bot.board[prefRow][prefCol] = inst;
+        return;
+      }
+      for (let r = 0; r < CONFIG.BOARD_ROWS_PER_SIDE; r++) {
+        for (let c = 0; c < CONFIG.BOARD_COLS; c++) {
+          if (!bot.board[r][c]) {
+            bot.board[r][c] = inst;
+            return;
+          }
+        }
+      }
+    };
+
     chosen.forEach((item) => {
       if (!profile.arrangeSmart) {
         // Sắt / Đồng: xếp gần ngẫu nhiên
@@ -226,12 +241,12 @@
         const row = bIdx < 9 ? 0 : 1;
         const col = backCols[bIdx % backCols.length];
         bIdx++;
-        bot.board[row][col] = item.inst;
+        placeSafe(row, col, item.inst);
       } else {
         const row = fIdx < 9 ? CONFIG.BOARD_ROWS_PER_SIDE - 1 : CONFIG.BOARD_ROWS_PER_SIDE - 2;
         const col = frontCols[fIdx % frontCols.length];
         fIdx++;
-        bot.board[row][col] = item.inst;
+        placeSafe(row, col, item.inst);
       }
     });
 
@@ -360,7 +375,7 @@
       if (!bot || bot.alive === false) return;
       if (!bot.mainFaction) this.initBot(bot, s.botRankKey || 'sat');
       const profile = getProfile(bot);
-      const desperate = bot.hp <= 6;
+      const desperate = bot.hp <= Math.round((CONFIG.START_HP || 100) * 0.3);
 
       // 1. Mua tướng từ shop hiện có
       buyPass(game, bot, profile, desperate);

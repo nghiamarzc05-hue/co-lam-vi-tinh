@@ -65,7 +65,7 @@
         3: { label: '+20% ST đòn đầu', value: 0.20 },
         4: {
           hiddenName: 'Ám Sát',
-          label: 'Mở trận nhảy tới địch thấp máu nhất, đòn đầu +50% sát thương',
+          label: 'Mở trận nhảy thẳng tới địch thấp máu nhất (mọi hàng), đòn đầu +50% sát thương',
         },
       },
     },
@@ -343,14 +343,14 @@
     },
     {
       id: 'co-cu',
-      name: 'Cơ Cú',
+      name: 'Chiến Cơ Thiên Dương',
       faction: 'khoa-hoc',
       classId: 'thuat-si',
       cost: 3,
       isHuman: false,
       isCommander: false,
-      skillName: 'Xung EMP',
-      skillDesc: '120% công cả vùng quanh cụm địch đông nhất, địch trúng giảm 30% tốc đánh trong 4 giây.',
+      skillName: 'Oanh Tạc Tên Lửa',
+      skillDesc: 'Phóng loạt tên lửa vào vùng quanh cụm địch đông nhất, nổ diện rộng gây 140% công lên mọi địch trong vùng.',
     },
     {
       id: 'ky-su-thien-duong',

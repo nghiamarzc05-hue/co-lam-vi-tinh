@@ -11,10 +11,24 @@
   const Battle = CLVT.Battle;
   const Rank = CLVT.Rank;
   const Settings = CLVT.Settings;
+  const MatchHistory = CLVT.MatchHistory;
+  const Tournament = CLVT.Tournament;
+  const PlayerPresets = CLVT.PlayerPresets;
+  const BoardSnapshots = CLVT.BoardSnapshots;
+  const Quests = CLVT.Quests;
 
   const els = {};
   let battleUnitEls = {}; // uid -> DOM node cache trong trận để mượt 60fps
   let finishTimeoutId = null;
+  let dragSource = null; // { zone: 'board'|'bench', row?, col?, index? }
+  let touchDragState = null; // Trạng thái kéo thả cảm ứng cho mobile (Brief 8)
+  let wasAutoPausedBySettings = false;
+  let selectedPreferredFaction = null; // Phe người chơi chọn trước ván (Brief 9 Mục 6)
+  let pendingLobbyRoster = null; // 7 bot đang hiện trong Phòng chờ 8 người
+  let pendingLobbyIsTournament = false;
+  let lobbyRevealTimers = [];
+  let lastTriggeredFourCostUltId = 0;
+  let inPracticeBattle = false;
 
   function cacheDom() {
     els.modeBadge = document.getElementById('mode-badge');
@@ -58,6 +72,10 @@
     els.inventoryCount = document.getElementById('inventory-count');
     els.inventoryGrid = document.getElementById('inventory-grid');
 
+    els.shopSection = document.getElementById('shop-section');
+    els.btnLockShop = document.getElementById('btn-lock-shop');
+    els.shopLockBadge = document.getElementById('shop-lock-badge');
+    els.shopFactionBadge = document.getElementById('shop-faction-badge');
     els.shopOdds = document.getElementById('shop-odds');
     els.shopGrid = document.getElementById('shop-grid');
 
@@ -68,6 +86,7 @@
     els.btnMode = document.getElementById('btn-mode');
     els.btnPool = document.getElementById('btn-pool');
     els.btnReset = document.getElementById('btn-reset');
+    els.btnSettings = document.getElementById('btn-settings');
 
     els.speedBtns = Array.from(document.querySelectorAll('.speed-btn'));
     els.btnPause = document.getElementById('btn-pause');
@@ -76,6 +95,10 @@
     els.btnBgmToggle = document.getElementById('btn-bgm-toggle');
     els.rngBgmVolume = document.getElementById('rng-bgm-volume');
     els.bgmVolumeLabel = document.getElementById('bgm-volume-label');
+    els.btnSfxToggle = document.getElementById('btn-sfx-toggle');
+    els.rngSfxVolume = document.getElementById('rng-sfx-volume');
+    els.sfxVolumeLabel = document.getElementById('sfx-volume-label');
+    els.chkBattleVfx = document.getElementById('chk-battle-vfx');
 
     els.poolModal = document.getElementById('pool-modal');
     els.poolModalBody = document.getElementById('pool-modal-body');
@@ -95,11 +118,354 @@
     els.btnPlayAgain = document.getElementById('btn-play-again');
     els.btnChangeMode = document.getElementById('btn-change-mode');
 
+    els.startModal = document.getElementById('start-modal');
+    els.homePlayerAvatar = document.getElementById('home-player-avatar');
+    els.homePlayerName = document.getElementById('home-player-name');
+    els.homePlayerTitle = document.getElementById('home-player-title');
+    els.startRankBadge = document.getElementById('start-rank-badge');
+    els.btnLobby1v1 = document.getElementById('btn-lobby-1v1');
+    els.btnLobby8p = document.getElementById('btn-lobby-8p');
+    els.btnLobbyTournament = document.getElementById('btn-lobby-tournament');
+    els.btnOpenPractice = document.getElementById('btn-open-practice');
+    els.btnOpenQuestsStart = document.getElementById('btn-open-quests-start');
+    els.btnOpenCodexStart = document.getElementById('btn-open-codex-start');
+    els.btnOpenHistoryStart = document.getElementById('btn-open-history-start');
+    els.btnOpenSettingsStart = document.getElementById('btn-open-settings-start');
+
     els.modeModal = document.getElementById('mode-modal');
     els.modeRankBadge = document.getElementById('mode-rank-badge');
+    els.factionPick1v1 = document.getElementById('faction-pick-1v1');
     els.btnStart1v1 = document.getElementById('btn-start-1v1');
+    els.btnBackStart = document.getElementById('btn-back-start');
+
+    els.lobbyModal = document.getElementById('lobby-modal');
+    els.lobbyModalTitle = document.getElementById('lobby-modal-title');
+    els.lobbySlots = document.getElementById('lobby-slots');
+    els.factionPick8p = document.getElementById('faction-pick-8p');
+    els.btnLobbyBack = document.getElementById('btn-lobby-back');
     els.btnStart8p = document.getElementById('btn-start-8p');
+
+    els.codexModal = document.getElementById('codex-modal');
+    els.tabCodexUnits = document.getElementById('tab-codex-units');
+    els.tabCodexItems = document.getElementById('tab-codex-items');
+    els.codexBody = document.getElementById('codex-body');
+    els.btnCloseCodex = document.getElementById('btn-close-codex');
+
+    els.settingsModal = document.getElementById('settings-modal');
+    els.btnCloseSettings = document.getElementById('btn-close-settings');
+
+    els.historyModal = document.getElementById('history-modal');
+    els.historyStats = document.getElementById('history-stats');
+    els.historyDeepStats = document.getElementById('history-deep-stats');
+    els.historyList = document.getElementById('history-list');
+    els.btnClearHistory = document.getElementById('btn-clear-history');
+    els.btnCloseHistory = document.getElementById('btn-close-history');
+
+    els.tournamentModal = document.getElementById('tournament-modal');
+    els.tournamentModalTitle = document.getElementById('tournament-modal-title');
+    els.tournamentSubtitle = document.getElementById('tournament-subtitle');
+    els.tournamentTableWrap = document.getElementById('tournament-table-wrap');
+    els.btnTournamentNext = document.getElementById('btn-tournament-next');
+    els.btnTournamentExit = document.getElementById('btn-tournament-exit');
+
+    els.practiceModal = document.getElementById('practice-modal');
+    els.btnPracticeExit = document.getElementById('btn-practice-exit');
+    els.btnPracSidePlayer = document.getElementById('btn-prac-side-player');
+    els.btnPracSideEnemy = document.getElementById('btn-prac-side-enemy');
+    els.btnPracModeCustom = document.getElementById('btn-prac-mode-custom');
+    els.btnPracModeBoss = document.getElementById('btn-prac-mode-boss');
+    els.btnPracGhostBest = document.getElementById('btn-prac-ghost-best');
+    els.btnPracGhostLast = document.getElementById('btn-prac-ghost-last');
+    els.pracGhostHint = document.getElementById('prac-ghost-hint');
+    els.selPracBoss = document.getElementById('sel-prac-boss');
+    els.selPracPreset = document.getElementById('sel-prac-preset');
+    els.btnPracLoadPreset = document.getElementById('btn-prac-load-preset');
+    els.btnPracSavePreset = document.getElementById('btn-prac-save-preset');
+    els.btnPracDelPreset = document.getElementById('btn-prac-del-preset');
+    els.btnPracClearSide = document.getElementById('btn-prac-clear-side');
+    els.pracSynEnemy = document.getElementById('prac-syn-enemy');
+    els.pracSynPlayer = document.getElementById('prac-syn-player');
+    els.pracBoardEnemy = document.getElementById('prac-board-enemy');
+    els.pracBoardPlayer = document.getElementById('prac-board-player');
+    els.pracUnitEditor = document.getElementById('prac-unit-editor');
+    els.selPracFactionFilter = document.getElementById('sel-prac-faction-filter');
+    els.pracUnitCatalog = document.getElementById('prac-unit-catalog');
+    els.btnPracFight = document.getElementById('btn-prac-fight');
+
+    els.questsModal = document.getElementById('quests-modal');
+    els.questsTotalPoints = document.getElementById('quests-total-points');
+    els.tabQuestsDaily = document.getElementById('tab-quests-daily');
+    els.tabQuestsAch = document.getElementById('tab-quests-ach');
+    els.questsBody = document.getElementById('quests-body');
+    els.btnCloseQuests = document.getElementById('btn-close-quests');
+    els.questToastContainer = document.getElementById('quest-toast-container');
+
+    els.itemTooltip = document.getElementById('item-tooltip');
   }
+
+  // =========================================================================
+  // CHÚ THÍCH TRANG BỊ (TOOLTIP 25/25 MÓN — HOVER CHUỘT & CHẠM CẢM ỨNG — BRIEF 8)
+  // =========================================================================
+  const ItemTooltip = {
+    currentItemId: null,
+
+    buildHtml(itemId) {
+      const it = DATA.getItemById(itemId);
+      if (!it) return '';
+      let typeLabel = 'Linh kiện';
+      let factionNote = '';
+      if (it.type === 'combined') {
+        typeLabel = 'Món ghép';
+      } else if (it.type === 'faction') {
+        const f = DATA.getFactionById(it.faction);
+        const fName = f ? f.name : it.faction;
+        typeLabel = `Đồ phe ${fName}`;
+        factionNote = `<div class="tooltip-faction-note">★ Chỉ kích hoạt hiệu ứng khi tướng phe <b>${fName}</b> đeo.</div>`;
+      }
+      return `
+        <div class="tooltip-head">
+          <span class="tooltip-name">${it.name}</span>
+          <span class="tooltip-type type-${it.type}">${typeLabel}</span>
+        </div>
+        <div class="tooltip-stats">Chỉ số: <b>${it.statsText}</b></div>
+        <div class="tooltip-passive"><b>${it.passiveName}:</b> ${it.passiveDesc}</div>
+        ${factionNote}
+      `;
+    },
+
+    show(itemId, anchorEl) {
+      if (!els.itemTooltip || !itemId || !anchorEl) return;
+      const html = this.buildHtml(itemId);
+      if (!html) return;
+      this.currentItemId = itemId;
+      els.itemTooltip.innerHTML = html;
+      els.itemTooltip.classList.remove('hidden');
+
+      const rect = anchorEl.getBoundingClientRect();
+      const vw = window.innerWidth || 390;
+      const vh = window.innerHeight || 844;
+      const margin = 8;
+      const tipW = Math.min(260, vw - margin * 2);
+      els.itemTooltip.style.maxWidth = `${tipW}px`;
+
+      const tipRect = els.itemTooltip.getBoundingClientRect();
+      let left = rect.left + rect.width / 2 - tipRect.width / 2;
+      left = Math.max(margin, Math.min(vw - tipRect.width - margin, left));
+
+      // Ưu tiên hiện phía trên icon; nếu thiếu chỗ thì hiện phía dưới
+      let top = rect.top - tipRect.height - 8;
+      if (top < margin) {
+        top = rect.bottom + 8;
+      }
+      if (top + tipRect.height > vh - margin) {
+        top = Math.max(margin, vh - tipRect.height - margin);
+      }
+
+      els.itemTooltip.style.left = `${Math.round(left)}px`;
+      els.itemTooltip.style.top = `${Math.round(top)}px`;
+    },
+
+    hide() {
+      this.currentItemId = null;
+      if (els.itemTooltip) {
+        els.itemTooltip.classList.add('hidden');
+      }
+    },
+
+    bindElement(el, itemId) {
+      if (!el || !itemId) return;
+      el.dataset.itemTooltipId = itemId;
+      el.addEventListener('mouseenter', () => this.show(itemId, el));
+      el.addEventListener('mouseleave', () => this.hide());
+      el.addEventListener(
+        'touchstart',
+        () => {
+          this.show(itemId, el);
+        },
+        { passive: true }
+      );
+    },
+  };
+
+  CLVT.ItemTooltip = ItemTooltip;
+
+  // =========================================================================
+  // HIỆU ỨNG ÂM THANH SFX (WEBAUDIO API — 10 SỰ KIỆN, ĐỘC LẬP NHẠC NỀN — BRIEF 8)
+  // =========================================================================
+  const Sfx = {
+    ctx: null,
+    interacted: false,
+    lastHitAt: 0,
+    activeVoices: 0,
+
+    init() {
+      this.syncUi();
+      const unlock = () => {
+        this.interacted = true;
+        this.ensureContext();
+        window.removeEventListener('pointerdown', unlock, true);
+        window.removeEventListener('keydown', unlock, true);
+        window.removeEventListener('touchstart', unlock, true);
+        window.removeEventListener('click', unlock, true);
+      };
+      window.addEventListener('pointerdown', unlock, true);
+      window.addEventListener('keydown', unlock, true);
+      window.addEventListener('touchstart', unlock, true);
+      window.addEventListener('click', unlock, true);
+    },
+
+    ensureContext() {
+      if (!this.ctx) {
+        const AudioCtx = global.AudioContext || global.webkitAudioContext;
+        if (AudioCtx) {
+          try {
+            this.ctx = new AudioCtx();
+          } catch (e) {
+            this.ctx = null;
+          }
+        }
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      return this.ctx;
+    },
+
+    tone(freqStart, freqEnd, duration, type, gainScale, delay = 0) {
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      const cfg = Settings ? Settings.getState() : { sfxVolume: 0.5, sfxMuted: false };
+      if (cfg.sfxMuted || cfg.sfxVolume <= 0) return;
+      if (this.activeVoices >= 8) return;
+
+      const now = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type || 'triangle';
+      osc.frequency.setValueAtTime(Math.max(60, freqStart), now);
+      if (freqEnd && freqEnd !== freqStart) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(60, freqEnd), now + duration);
+      }
+      const peak = Math.min(0.32, cfg.sfxVolume * (gainScale || 0.28));
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(peak, now + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      this.activeVoices++;
+      osc.onended = () => {
+        this.activeVoices = Math.max(0, this.activeVoices - 1);
+      };
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    },
+
+    play(kind) {
+      if (!this.interacted) return;
+      const cfg = Settings ? Settings.getState() : { sfxVolume: 0.5, sfxMuted: false };
+      if (cfg.sfxMuted || cfg.sfxVolume <= 0) return;
+
+      // Tiết chế tiếng đánh trúng để tốc độ ×4 không thành tiếng ồn liên tục
+      if (kind === 'hit') {
+        const nowMs = Date.now();
+        const spd = Battle && Battle.speed ? Battle.speed : 1;
+        const minGap = spd >= 4 ? 115 : spd >= 2 ? 75 : 48;
+        if (nowMs - this.lastHitAt < minGap) return;
+        this.lastHitAt = nowMs;
+        this.tone(260, 110, 0.07, 'triangle', 0.16);
+        return;
+      }
+
+      switch (kind) {
+        case 'ult':
+          this.tone(360, 720, 0.16, 'sine', 0.24, 0);
+          this.tone(540, 880, 0.22, 'triangle', 0.20, 0.06);
+          break;
+        case 'buy':
+          this.tone(520, 780, 0.11, 'sine', 0.22, 0);
+          this.tone(780, 960, 0.09, 'sine', 0.18, 0.06);
+          break;
+        case 'sell':
+          this.tone(640, 380, 0.13, 'triangle', 0.20, 0);
+          break;
+        case 'merge2':
+          this.tone(523, 659, 0.12, 'triangle', 0.24, 0);
+          this.tone(659, 784, 0.16, 'sine', 0.26, 0.09);
+          break;
+        case 'merge3':
+          this.tone(523, 659, 0.12, 'triangle', 0.26, 0);
+          this.tone(659, 784, 0.12, 'triangle', 0.26, 0.09);
+          this.tone(784, 1046, 0.24, 'sine', 0.30, 0.18);
+          break;
+        case 'place':
+          this.tone(220, 150, 0.08, 'sine', 0.20, 0);
+          break;
+        case 'win':
+          this.tone(440, 554, 0.14, 'triangle', 0.24, 0);
+          this.tone(554, 659, 0.14, 'triangle', 0.24, 0.1);
+          this.tone(659, 880, 0.22, 'sine', 0.28, 0.2);
+          break;
+        case 'lose':
+          this.tone(330, 260, 0.18, 'sawtooth', 0.14, 0);
+          this.tone(260, 196, 0.24, 'triangle', 0.16, 0.14);
+          break;
+        case 'loot':
+          this.tone(660, 880, 0.10, 'sine', 0.22, 0);
+          this.tone(880, 1175, 0.16, 'sine', 0.22, 0.08);
+          break;
+        case 'click':
+        default:
+          this.tone(480, 420, 0.045, 'sine', 0.12, 0);
+          break;
+      }
+    },
+
+    setVolumePercent(pct) {
+      const clamped = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+      const vol = clamped / 100;
+      if (Settings) {
+        Settings.setSfxVolume(vol);
+        Settings.setSfxMuted(clamped === 0);
+      }
+      this.interacted = true;
+      this.syncUi();
+      if (clamped > 0) this.play('click');
+    },
+
+    toggleMute() {
+      const cur = Settings ? Settings.getState() : { sfxVolume: 0.5, sfxMuted: false };
+      const nextMuted = !cur.sfxMuted;
+      if (Settings) {
+        Settings.setSfxMuted(nextMuted);
+        if (!nextMuted && cur.sfxVolume <= 0) {
+          Settings.setSfxVolume(0.5);
+        }
+      }
+      this.interacted = true;
+      this.syncUi();
+      if (!nextMuted) this.play('click');
+    },
+
+    syncUi() {
+      const cur = Settings ? Settings.getState() : { sfxVolume: 0.5, sfxMuted: false };
+      const pct = Math.round(cur.sfxVolume * 100);
+      const isMuted = cur.sfxMuted || pct === 0;
+      if (els.btnSfxToggle) {
+        els.btnSfxToggle.textContent = isMuted ? '🔇' : '🔊';
+        els.btnSfxToggle.classList.toggle('is-muted', isMuted);
+        els.btnSfxToggle.title = isMuted ? 'Mở SFX' : 'Tắt SFX';
+      }
+      if (els.rngSfxVolume) {
+        els.rngSfxVolume.value = String(isMuted ? 0 : pct);
+      }
+      if (els.sfxVolumeLabel) {
+        els.sfxVolumeLabel.textContent = isMuted ? 'Tắt' : `${pct}%`;
+      }
+    },
+  };
+
+  CLVT.Sfx = Sfx;
 
   // Tạo khung icon trang bị thật từ items/<id>.png (fallback emoji nếu thiếu/hỏng file)
   function createItemIconEl(itemId, sizeClass = 'size-sm') {
@@ -121,6 +487,7 @@
       frame.appendChild(fb);
     });
     frame.appendChild(img);
+    ItemTooltip.bindElement(frame, it.id);
     return frame;
   }
 
@@ -440,13 +807,13 @@
 
       row.innerHTML = `
         <span class="standing-rank">#${entry.rank}</span>
-        <span class="standing-name">${entry.isPlayer ? 'Bạn' : entry.name}${oppMark}</span>
+        <span class="standing-name">${entry.name}${oppMark}</span>
         <span class="standing-hp ${entry.alive ? '' : 'is-dead'}">${statusTxt}</span>
       `;
       row.title = entry.isPlayer
         ? 'Bấm để về bàn của bạn'
         : entry.alive
-        ? `Bấm để xem đội hình ${entry.name} (chỉ xem)`
+        ? `Bấm để xem đội hình ${entry.name} (${entry.factionName || ''})`
         : `${entry.name} đã bị loại ở Vòng ${entry.eliminatedRound || '?'}`;
 
       row.addEventListener('click', () => {
@@ -462,6 +829,160 @@
       });
 
       els.standingsList.appendChild(row);
+    });
+  }
+
+  // =========================================================================
+  // KÉO THẢ DI CHUYỂN TƯỚNG (Brief 7 — giữ nguyên cách ấn chọn cũ làm dự phòng)
+  // =========================================================================
+  function isValidDropTarget(actor, src, dst) {
+    if (!src || !dst) return false;
+    if (
+      src.zone === dst.zone &&
+      src.index === dst.index &&
+      src.row === dst.row &&
+      src.col === dst.col
+    ) {
+      return false;
+    }
+    if (src.zone === 'bench' && dst.zone === 'board') {
+      const dstUnit = Game.getUnitAt(actor, dst);
+      if (!dstUnit && Game.getBoardUnitCount(actor) >= actor.level) {
+        return false; // Vượt giới hạn số tướng theo cấp (chỉ đổi chỗ được ô đã có tướng)
+      }
+    }
+    return true;
+  }
+
+  function clearDropHighlights() {
+    document
+      .querySelectorAll('.drop-valid, .drop-hover, .is-dragging')
+      .forEach((el) => el.classList.remove('drop-valid', 'drop-hover', 'is-dragging'));
+  }
+
+  function clearTouchGhost() {
+    if (touchDragState && touchDragState.ghostEl) {
+      touchDragState.ghostEl.remove();
+    }
+    touchDragState = null;
+  }
+
+  function attachTouchDrag(el, loc, actor) {
+    el.addEventListener(
+      'touchstart',
+      (e) => {
+        if (!e.touches || e.touches.length !== 1) return;
+        const t = e.touches[0];
+        touchDragState = {
+          src: loc,
+          actor,
+          el,
+          startX: t.clientX,
+          startY: t.clientY,
+          dragging: false,
+          ghostEl: null,
+          lastHoverEl: null,
+        };
+      },
+      { passive: true }
+    );
+
+    el.addEventListener(
+      'touchmove',
+      (e) => {
+        if (!touchDragState || touchDragState.el !== el || !e.touches || !e.touches.length) return;
+        const t = e.touches[0];
+        const dx = t.clientX - touchDragState.startX;
+        const dy = t.clientY - touchDragState.startY;
+        if (!touchDragState.dragging && Math.hypot(dx, dy) > 10) {
+          touchDragState.dragging = true;
+          Game.state.selected = null;
+          Game.state.selectedItemIndex = null;
+          ItemTooltip.hide();
+          el.classList.add('is-dragging');
+          applyDropHighlights(actor, loc);
+
+          const ghost = document.createElement('div');
+          ghost.className = 'touch-drag-ghost';
+          const inst = Game.getUnitAt(actor, loc);
+          const uDef = inst ? DATA.getUnitById(inst.unitId) : null;
+          ghost.textContent = uDef ? `${uDef.name} ${'★'.repeat(inst.star)}` : 'Tướng';
+          document.body.appendChild(ghost);
+          touchDragState.ghostEl = ghost;
+        }
+        if (touchDragState.dragging) {
+          e.preventDefault(); // Chặn cuộn trang khi đang kéo tướng trên mobile
+          if (touchDragState.ghostEl) {
+            touchDragState.ghostEl.style.left = `${t.clientX}px`;
+            touchDragState.ghostEl.style.top = `${t.clientY}px`;
+          }
+          if (touchDragState.lastHoverEl) {
+            touchDragState.lastHoverEl.classList.remove('drop-hover');
+            touchDragState.lastHoverEl = null;
+          }
+          const hit = document.elementFromPoint(t.clientX, t.clientY);
+          const targetCell = hit && hit.closest('#board-player .board-cell, #bench-grid .bench-slot');
+          if (targetCell) {
+            const dst = targetCell.classList.contains('board-cell')
+              ? { zone: 'board', row: Number(targetCell.dataset.row), col: Number(targetCell.dataset.col) }
+              : { zone: 'bench', index: Number(targetCell.dataset.index) };
+            if (isValidDropTarget(actor, loc, dst)) {
+              targetCell.classList.add('drop-hover');
+              touchDragState.lastHoverEl = targetCell;
+            }
+          }
+        }
+      },
+      { passive: false }
+    );
+
+    const finishTouch = (e) => {
+      if (!touchDragState || touchDragState.el !== el) return;
+      const wasDragging = touchDragState.dragging;
+      const src = touchDragState.src;
+      const t = e.changedTouches && e.changedTouches[0];
+      clearTouchGhost();
+      clearDropHighlights();
+
+      if (wasDragging && t) {
+        const hit = document.elementFromPoint(t.clientX, t.clientY);
+        const targetCell = hit && hit.closest('#board-player .board-cell, #bench-grid .bench-slot');
+        if (targetCell) {
+          const dst = targetCell.classList.contains('board-cell')
+            ? { zone: 'board', row: Number(targetCell.dataset.row), col: Number(targetCell.dataset.col) }
+            : { zone: 'bench', index: Number(targetCell.dataset.index) };
+          if (isValidDropTarget(actor, src, dst)) {
+            const res = Game.moveOrSwapUnit(actor, src, dst);
+            if (res.ok) Sfx.play('place');
+            if (res.message || !res.ok) showLog(res.message || Game.state.lastLog, !res.ok);
+            renderAll();
+          }
+        }
+      }
+    };
+
+    el.addEventListener('touchend', finishTouch);
+    el.addEventListener('touchcancel', () => {
+      clearTouchGhost();
+      clearDropHighlights();
+    });
+  }
+
+  function applyDropHighlights(actor, src) {
+    clearDropHighlights();
+    if (!src) return;
+    document.querySelectorAll('#board-player .board-cell').forEach((cell) => {
+      const r = Number(cell.dataset.row);
+      const c = Number(cell.dataset.col);
+      if (isValidDropTarget(actor, src, { zone: 'board', row: r, col: c })) {
+        cell.classList.add('drop-valid');
+      }
+    });
+    document.querySelectorAll('#bench-grid .bench-slot').forEach((slot) => {
+      const idx = Number(slot.dataset.index);
+      if (isValidDropTarget(actor, src, { zone: 'bench', index: idx })) {
+        slot.classList.add('drop-valid');
+      }
     });
   }
 
@@ -521,6 +1042,8 @@
         // Ô bàn cờ dưới (của mình, hoặc của bên đang xem đội hình)
         const playerCell = document.createElement('div');
         playerCell.className = 'board-cell';
+        playerCell.dataset.row = String(r);
+        playerCell.dataset.col = String(c);
         if (isScouting) playerCell.classList.add('is-scout-readonly');
         const playerInst = viewActor.board[r][c];
         const isSelected =
@@ -539,12 +1062,61 @@
           playerCell.appendChild(createUnitTokenEl(playerInst));
         }
 
+        // Kéo thả tướng trên bàn cờ (chỉ ở giai đoạn chuẩn bị & không phải scouting)
+        if (isPrep && !isScouting) {
+          const cellLoc = { zone: 'board', row: r, col: c };
+          if (playerInst) {
+            playerCell.draggable = true;
+            attachTouchDrag(playerCell, cellLoc, p);
+            playerCell.addEventListener('dragstart', (e) => {
+              dragSource = cellLoc;
+              s.selected = null;
+              s.selectedItemIndex = null;
+              if (e.dataTransfer) {
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', JSON.stringify(cellLoc));
+              }
+              playerCell.classList.add('is-dragging');
+              applyDropHighlights(p, cellLoc);
+            });
+            playerCell.addEventListener('dragend', () => {
+              dragSource = null;
+              clearDropHighlights();
+            });
+          }
+
+          playerCell.addEventListener('dragover', (e) => {
+            if (!dragSource) return;
+            if (isValidDropTarget(p, dragSource, cellLoc)) {
+              e.preventDefault();
+              if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+              playerCell.classList.add('drop-hover');
+            }
+          });
+          playerCell.addEventListener('dragleave', () => {
+            playerCell.classList.remove('drop-hover');
+          });
+          playerCell.addEventListener('drop', (e) => {
+            e.preventDefault();
+            playerCell.classList.remove('drop-hover');
+            if (!dragSource) return;
+            const src = dragSource;
+            dragSource = null;
+            clearDropHighlights();
+            const res = Game.moveOrSwapUnit(p, src, cellLoc);
+            if (res.ok) Sfx.play('place');
+            if (res.message || !res.ok) showLog(res.message || s.lastLog, !res.ok);
+            renderAll();
+          });
+        }
+
         playerCell.addEventListener('click', () => {
           if (!isPrep || isScouting) return;
           const targetLoc = { zone: 'board', row: r, col: c };
           if (s.selectedItemIndex != null) {
             if (playerInst) {
               const res = Game.equipItem(p, s.selectedItemIndex, targetLoc);
+              if (res.ok) Sfx.play('loot');
               showLog(res.message, !res.ok);
               renderAll();
               return;
@@ -558,6 +1130,7 @@
               return;
             }
             const res = Game.moveOrSwapUnit(p, s.selected, targetLoc);
+            if (res.ok) Sfx.play('place');
             showLog(res.message || s.lastLog, !res.ok);
             renderAll();
           } else if (playerInst) {
@@ -589,6 +1162,7 @@
       const slotEl = document.createElement('button');
       slotEl.type = 'button';
       slotEl.className = 'bench-slot';
+      slotEl.dataset.index = String(i);
       if (isScouting) slotEl.classList.add('is-scout-readonly');
 
       const isSelected = !isScouting && s.selected && s.selected.zone === 'bench' && s.selected.index === i;
@@ -599,12 +1173,61 @@
         slotEl.appendChild(createUnitTokenEl(inst));
       }
 
+      // Kéo thả tướng từ/xuống hàng chờ (chỉ ở giai đoạn chuẩn bị & không phải scouting)
+      if (isPrep && !isScouting) {
+        const slotLoc = { zone: 'bench', index: i };
+        if (inst) {
+          slotEl.draggable = true;
+          attachTouchDrag(slotEl, slotLoc, p);
+          slotEl.addEventListener('dragstart', (e) => {
+            dragSource = slotLoc;
+            s.selected = null;
+            s.selectedItemIndex = null;
+            if (e.dataTransfer) {
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/plain', JSON.stringify(slotLoc));
+            }
+            slotEl.classList.add('is-dragging');
+            applyDropHighlights(p, slotLoc);
+          });
+          slotEl.addEventListener('dragend', () => {
+            dragSource = null;
+            clearDropHighlights();
+          });
+        }
+
+        slotEl.addEventListener('dragover', (e) => {
+          if (!dragSource) return;
+          if (isValidDropTarget(p, dragSource, slotLoc)) {
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+            slotEl.classList.add('drop-hover');
+          }
+        });
+        slotEl.addEventListener('dragleave', () => {
+          slotEl.classList.remove('drop-hover');
+        });
+        slotEl.addEventListener('drop', (e) => {
+          e.preventDefault();
+          slotEl.classList.remove('drop-hover');
+          if (!dragSource) return;
+          const src = dragSource;
+          dragSource = null;
+          clearDropHighlights();
+          const res = Game.moveOrSwapUnit(p, src, slotLoc);
+          if (res.ok) Sfx.play('place');
+          if (res.message || !res.ok) showLog(res.message || s.lastLog, !res.ok);
+          renderAll();
+        });
+      }
+
       slotEl.addEventListener('click', () => {
         if (isScouting) return;
         const targetLoc = { zone: 'bench', index: i };
         if (isPrep && s.selectedItemIndex != null) {
           if (inst) {
             const res = Game.equipItem(p, s.selectedItemIndex, targetLoc);
+            if (res.ok) Sfx.play('loot');
             showLog(res.message, !res.ok);
             renderAll();
             return;
@@ -619,6 +1242,7 @@
           }
           if (isPrep) {
             const res = Game.moveOrSwapUnit(p, s.selected, targetLoc);
+            if (res.ok) Sfx.play('place');
             showLog(res.message || s.lastLog, !res.ok);
             renderAll();
           } else {
@@ -661,6 +1285,7 @@
       nameSpan.textContent = it.name;
       chip.appendChild(nameSpan);
       chip.title = `${it.statsText} | ${it.passiveName}: ${it.passiveDesc}`;
+      ItemTooltip.bindElement(chip, itemId);
 
       chip.addEventListener('click', () => {
         if (!isPrep) {
@@ -846,7 +1471,22 @@
   function renderShop() {
     const p = Game.state.player;
     const odds = CONFIG.SHOP_ODDS_BY_LEVEL[p.level] || CONFIG.SHOP_ODDS_BY_LEVEL[CONFIG.START_LEVEL];
-    els.shopOdds.textContent = `Lv.${p.level}: 1v ${odds[0]}% · 2v ${odds[1]}% · 3v ${odds[2]}% · 4v ${odds[3]}%`;
+    els.shopOdds.textContent = `Cấp ${p.level} — 1 vàng: ${odds[0]}% · 2 vàng: ${odds[1]}% · 3 vàng: ${odds[2]}% · 4 vàng: ${odds[3]}%`;
+    if (els.shopFactionBadge) {
+      const pf = p.preferredFaction && DATA.FACTIONS[p.preferredFaction];
+      els.shopFactionBadge.textContent = pf ? `Phe đang chơi: ${pf.name}` : 'Phe đang chơi: Ngẫu nhiên';
+      els.shopFactionBadge.style.color = pf ? pf.color : '#94a3b8';
+    }
+
+    const isLocked = Boolean(p.shopLocked);
+    if (els.shopSection) els.shopSection.classList.toggle('is-locked', isLocked);
+    if (els.btnLockShop) {
+      els.btnLockShop.textContent = isLocked ? '🔒 Mở khoá' : '🔓 Khoá shop';
+      els.btnLockShop.classList.toggle('is-locked', isLocked);
+    }
+    if (els.shopLockBadge) {
+      els.shopLockBadge.classList.toggle('hidden', !isLocked);
+    }
 
     els.shopGrid.innerHTML = '';
 
@@ -914,6 +1554,11 @@
 
       card.addEventListener('click', () => {
         const res = Game.buyFromShop(p, idx);
+        if (res.ok) {
+          if (res.mergedStar >= 3) Sfx.play('merge3');
+          else if (res.mergedStar === 2) Sfx.play('merge2');
+          else Sfx.play('buy');
+        }
         showLog(res.message, !res.ok);
         renderAll();
       });
@@ -997,6 +1642,123 @@
     bState.units.forEach((u) => createCombatUnitDom(u));
   }
 
+  // Phân loại & vẽ hiệu ứng chiêu cuối riêng cho từng loài trong 68 tướng (Brief 10 Mục 4)
+  function getUnitUltVisualStyle(unitId, classId, faction) {
+    const id = unitId || '';
+    let hash = 0;
+    for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) % 997;
+
+    // Xác định loại hiệu ứng theo tính chất chiêu / nghề
+    let kind = 'aoe-nova';
+    if (classId === 'ho-phap' || classId === 'thuan-ve') kind = 'heal-shield';
+    else if (classId === 'anh-sat') kind = 'single-bolt';
+    else if (classId === 'than-xa') kind = 'beam-pierce';
+    else if (classId === 'phong-an') kind = 'cc-chains';
+    else if (classId === 'hoa-linh') kind = 'summon-rune';
+    else if (classId === 'thuat-si') kind = hash % 2 === 0 ? 'sky-pillar' : 'aoe-nova';
+    else if (classId === 'dau-tuong') kind = hash % 2 === 0 ? 'aoe-nova' : 'single-bolt';
+
+    // Màu phụ riêng theo từng loài để 68 tướng phân biệt rõ rệt
+    const accents = ['#f8fafc', '#fde047', '#38bdf8', '#f472b6', '#4ade80', '#fb923c', '#c084fc', '#2dd4bf'];
+    const accent = accents[hash % accents.length];
+    const rays = 4 + (hash % 5); // 4..8 tia/cánh
+    const rotDeg = (hash * 17) % 90;
+    return { kind, accent, rays, rotDeg, hash };
+  }
+
+  function renderUltEffectSvg(ef, prog, opacity, isMobileLite) {
+    const cx = (ef.x + 0.5) * 100;
+    const cy = (ef.y + 0.5) * 100;
+    const tx = (ef.x2 + 0.5) * 100;
+    const ty = (ef.y2 + 0.5) * 100;
+    const scale = ef.isFourCost ? 1.48 : 1.0;
+    const r = (52 + prog * 82) * scale;
+    const col = ef.color || '#fde047';
+
+    // Hiệu ứng riêng cho Chiến Cơ Thiên Dương (Oanh Tạc Tên Lửa — Brief 11 Mục 2.2)
+    if (ef.unitId === 'co-cu') {
+      let out = '';
+      const offsets = [-26, 0, 26];
+      const flyProg = Math.min(1, prog * 1.65);
+      offsets.forEach((ox) => {
+        const mx = cx + ox * 0.5 + (tx + ox - (cx + ox * 0.5)) * flyProg;
+        const my = cy + (ty - cy) * flyProg;
+        const tailX = cx + ox * 0.5 + (tx + ox - (cx + ox * 0.5)) * Math.max(0, flyProg - 0.35);
+        const tailY = cy + (ty - cy) * Math.max(0, flyProg - 0.35);
+        out += `<line x1="${tailX}" y1="${tailY}" x2="${mx}" y2="${my}" stroke="#38bdf8" stroke-width="6" stroke-linecap="round" opacity="${opacity}" />`;
+        out += `<circle cx="${mx}" cy="${my}" r="7" fill="#fef08a" stroke="#fb923c" stroke-width="3" opacity="${opacity}" />`;
+      });
+      if (prog > 0.35) {
+        const expR = 45 + (prog - 0.35) * 190;
+        out += `<circle cx="${tx}" cy="${ty}" r="${expR}" fill="rgba(251,146,60,0.34)" stroke="#fb923c" stroke-width="7" opacity="${opacity}" />`;
+        out += `<circle cx="${tx}" cy="${ty}" r="${expR * 0.6}" fill="rgba(56,189,248,0.28)" stroke="#7dd3fc" stroke-width="4" opacity="${opacity}" />`;
+      }
+      return out;
+    }
+
+    const st = getUnitUltVisualStyle(ef.unitId, ef.classId, ef.faction);
+    let out = '';
+
+    // Hào quang nền riêng cho tướng 4 vàng
+    if (ef.isFourCost) {
+      out += `<circle cx="${cx}" cy="${cy}" r="${r * 1.15}" fill="${col}" fill-opacity="${opacity * 0.22}" stroke="#fef08a" stroke-width="7" opacity="${opacity}" />`;
+    }
+
+    switch (st.kind) {
+      case 'single-bolt': {
+        const px = cx + (tx - cx) * Math.min(1, prog * 1.5);
+        const py = cy + (ty - cy) * Math.min(1, prog * 1.5);
+        out += `<line x1="${cx}" y1="${cy}" x2="${px}" y2="${py}" stroke="${col}" stroke-width="${12 * scale}" stroke-linecap="round" opacity="${opacity}" />`;
+        out += `<circle cx="${px}" cy="${py}" r="${18 * scale}" fill="${st.accent}" stroke="${col}" stroke-width="5" opacity="${opacity}" />`;
+        out += `<circle cx="${tx}" cy="${ty}" r="${r * 0.55}" fill="none" stroke="${st.accent}" stroke-width="5" stroke-dasharray="10 6" opacity="${opacity}" />`;
+        break;
+      }
+      case 'beam-pierce': {
+        out += `<line x1="${cx}" y1="${cy}" x2="${tx}" y2="${ty}" stroke="${col}" stroke-width="${16 * scale}" stroke-linecap="round" opacity="${opacity * 0.65}" />`;
+        out += `<line x1="${cx}" y1="${cy}" x2="${tx}" y2="${ty}" stroke="${st.accent}" stroke-width="${6 * scale}" stroke-linecap="round" opacity="${opacity}" />`;
+        out += `<circle cx="${tx}" cy="${ty}" r="${r * 0.65}" fill="${col}" fill-opacity="${opacity * 0.28}" stroke="${st.accent}" stroke-width="4" opacity="${opacity}" />`;
+        break;
+      }
+      case 'heal-shield': {
+        const healCol = ef.classId === 'ho-phap' ? '#4ade80' : '#facc15';
+        out += `<circle cx="${cx}" cy="${cy}" r="${r * 0.9}" fill="${healCol}" fill-opacity="${opacity * 0.22}" stroke="${healCol}" stroke-width="${6 * scale}" opacity="${opacity}" />`;
+        out += `<circle cx="${cx}" cy="${cy}" r="${r * 0.55}" fill="none" stroke="${col}" stroke-width="4" stroke-dasharray="14 6" opacity="${opacity}" />`;
+        break;
+      }
+      case 'cc-chains': {
+        out += `<line x1="${cx}" y1="${cy}" x2="${tx}" y2="${ty}" stroke="${st.accent}" stroke-width="6" stroke-dasharray="12 8" opacity="${opacity}" />`;
+        const d = r * 0.72;
+        out += `<polygon points="${tx},${ty - d} ${tx + d},${ty} ${tx},${ty + d} ${tx - d},${ty}" fill="${col}" fill-opacity="${opacity * 0.25}" stroke="${st.accent}" stroke-width="${5 * scale}" opacity="${opacity}" />`;
+        break;
+      }
+      case 'summon-rune': {
+        out += `<circle cx="${cx}" cy="${cy}" r="${r * 0.95}" fill="${col}" fill-opacity="${opacity * 0.24}" stroke="${st.accent}" stroke-width="${6 * scale}" stroke-dasharray="18 8" opacity="${opacity}" />`;
+        out += `<polygon points="${cx},${cy - r * 0.7} ${cx + r * 0.65},${cy + r * 0.45} ${cx - r * 0.65},${cy + r * 0.45}" fill="none" stroke="${col}" stroke-width="5" opacity="${opacity}" />`;
+        break;
+      }
+      case 'sky-pillar': {
+        const pw = 56 * scale;
+        out += `<rect x="${tx - pw / 2}" y="${Math.max(0, ty - 200)}" width="${pw}" height="220" rx="22" fill="${col}" fill-opacity="${opacity * 0.35}" stroke="${st.accent}" stroke-width="5" opacity="${opacity}" />`;
+        out += `<circle cx="${tx}" cy="${ty}" r="${r * 0.95}" fill="${col}" fill-opacity="${opacity * 0.25}" stroke="${col}" stroke-width="6" opacity="${opacity}" />`;
+        break;
+      }
+      case 'aoe-nova':
+      default: {
+        out += `<circle cx="${tx}" cy="${ty}" r="${r}" fill="${col}" fill-opacity="${opacity * 0.26}" stroke="${col}" stroke-width="${6 * scale}" opacity="${opacity}" />`;
+        if (!isMobileLite) {
+          for (let k = 0; k < st.rays; k++) {
+            const ang = ((k * (360 / st.rays) + st.rotDeg) * Math.PI) / 180;
+            const rx = tx + Math.cos(ang) * r * 0.95;
+            const ry = ty + Math.sin(ang) * r * 0.95;
+            out += `<line x1="${tx}" y1="${ty}" x2="${rx}" y2="${ry}" stroke="${st.accent}" stroke-width="4" opacity="${opacity * 0.85}" />`;
+          }
+        }
+        break;
+      }
+    }
+    return out;
+  }
+
   function renderBattleFrame(bState) {
     const now = bState.elapsed;
     const remain = Math.max(0, bState.duration - now);
@@ -1045,6 +1807,7 @@
       // Nhãn trạng thái ngắn
       let st = '';
       if (!u.alive) st = '';
+      else if (u.jumpingUntil > now) st = 'NHẢY';
       else if (u.iceStatueUntil > now) st = 'TƯỢNG BĂNG';
       else if (u.petrifyUntil > now) st = 'HOÁ ĐÁ';
       else if (u.freezeUntil > now) st = 'ĐÓNG BĂNG';
@@ -1057,53 +1820,96 @@
       ref.statusTag.textContent = st;
     });
 
-    // 2. Vẽ hiệu ứng SVG (vùng cháy, AoE, tia bắn)
-    let svgHtml = '';
-    bState.zones.forEach((z) => {
-      const cx = (z.x + 0.5) * 100;
-      const cy = (z.y + 0.5) * 100;
-      const r = z.radius * 100;
-      svgHtml += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="rgba(244,63,94,0.22)" stroke="rgba(251,146,60,0.75)" stroke-width="4" stroke-dasharray="10 6" />`;
-    });
-
-    bState.effects.forEach((ef) => {
-      const prog = (now - ef.createdAt) / ef.duration;
-      const opacity = Math.max(0, 1 - prog);
-      if (ef.type === 'beam') {
-        const x1 = (ef.x + 0.5) * 100;
-        const y1 = (ef.y + 0.5) * 100;
-        const x2 = (ef.x2 + 0.5) * 100;
-        const y2 = (ef.y2 + 0.5) * 100;
-        svgHtml += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${ef.color}" stroke-width="8" stroke-linecap="round" opacity="${opacity}" />`;
-      } else if (ef.type === 'aoe' || ef.type === 'ring') {
-        const cx = (ef.x + 0.5) * 100;
-        const cy = (ef.y + 0.5) * 100;
-        const r = ef.radius * 100 * (0.55 + prog * 0.45);
-        const fill = ef.type === 'aoe' ? ef.color : 'none';
-        const fillOp = ef.type === 'aoe' ? opacity * 0.28 : 0;
-        svgHtml += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" fill-opacity="${fillOp}" stroke="${ef.color}" stroke-width="6" opacity="${opacity}" />`;
+    // 2. Vẽ hiệu ứng đường đạn, chớp trúng đòn, chiêu cuối 68 loài & vùng AoE (tôn trọng Cài đặt VFX)
+    const showVfx = !Settings || Settings.getState().showBattleVfx !== false;
+    // Chớp sáng & rung nhẹ màn hình khi tướng 4 vàng tung chiêu cuối (chỉ khi VFX đang bật)
+    if (showVfx && bState.lastFourCostUltId && bState.lastFourCostUltId !== lastTriggeredFourCostUltId && !bState.skipped) {
+      lastTriggeredFourCostUltId = bState.lastFourCostUltId;
+      if (els.boardStage) {
+        els.boardStage.classList.remove('vfx-4cost-hit');
+        void els.boardStage.offsetWidth;
+        els.boardStage.classList.add('vfx-4cost-hit');
       }
-    });
-    els.battleSvg.innerHTML = svgHtml;
+    }
 
-    // 3. Chữ sát thương / hồi máu / khiên chặn bay lên (tôn trọng cài đặt bật/tắt số bay)
-    els.battleFloats.innerHTML = '';
-    const showFloats = !Settings || Settings.getState().showFloatText;
-    if (showFloats) {
-      bState.floatTexts.forEach((ft) => {
-        const prog = (now - ft.createdAt) / ft.duration;
-        const el = document.createElement('div');
-        el.className = `float-text kind-${ft.kind || 'info'}`;
-        const leftPct = ((ft.x + 0.5) / CONFIG.BOARD_COLS) * 100;
-        const topPct = ((ft.y + 0.5) / (CONFIG.BOARD_ROWS_PER_SIDE * 2)) * 100 - prog * 6;
-        el.style.left = `${leftPct}%`;
-        el.style.top = `${topPct}%`;
-        el.style.color = ft.color;
-        el.style.opacity = String(Math.max(0, 1 - prog * 0.85));
-        el.textContent = ft.text;
-        els.battleFloats.appendChild(el);
+    let svgHtml = '';
+    if (showVfx) {
+      const isMobileLite = (window.innerWidth || 900) <= 480;
+      bState.zones.forEach((z) => {
+        const cx = (z.x + 0.5) * 100;
+        const cy = (z.y + 0.5) * 100;
+        const r = z.radius * 100;
+        svgHtml += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="rgba(244,63,94,0.22)" stroke="rgba(251,146,60,0.75)" stroke-width="4" stroke-dasharray="10 6" />`;
+      });
+
+      bState.effects.forEach((ef) => {
+        const prog = Math.max(0, Math.min(1, (now - ef.createdAt) / ef.duration));
+        const opacity = Math.max(0, 1 - prog);
+        if (ef.type === 'projectile') {
+          const x1 = (ef.x + 0.5) * 100;
+          const y1 = (ef.y + 0.5) * 100;
+          const x2 = (ef.x2 + 0.5) * 100;
+          const y2 = (ef.y2 + 0.5) * 100;
+          const px = x1 + (x2 - x1) * prog;
+          const py = y1 + (y2 - y1) * prog;
+          const tx = x1 + (x2 - x1) * Math.max(0, prog - 0.35);
+          const ty = y1 + (y2 - y1) * Math.max(0, prog - 0.35);
+          const sw = ef.isRanged ? 6 : 9;
+          svgHtml += `<line x1="${tx}" y1="${ty}" x2="${px}" y2="${py}" stroke="${ef.color}" stroke-width="${sw}" stroke-linecap="round" opacity="${opacity}" />`;
+          if (ef.isRanged) {
+            svgHtml += `<circle cx="${px}" cy="${py}" r="8" fill="#ffffff" stroke="${ef.color}" stroke-width="3" opacity="${opacity}" />`;
+          }
+        } else if (ef.type === 'hit') {
+          const cx = (ef.x + 0.5) * 100;
+          const cy = (ef.y + 0.5) * 100;
+          const r = 10 + prog * 22;
+          svgHtml += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#ffffff" stroke-width="4" opacity="${opacity * 0.9}" />`;
+          if (!isMobileLite) {
+            svgHtml += `<line x1="${cx - r}" y1="${cy}" x2="${cx + r}" y2="${cy}" stroke="${ef.color}" stroke-width="3" opacity="${opacity}" />`;
+            svgHtml += `<line x1="${cx}" y1="${cy - r}" x2="${cx}" y2="${cy + r}" stroke="${ef.color}" stroke-width="3" opacity="${opacity}" />`;
+          }
+        } else if (ef.type === 'ult') {
+          svgHtml += renderUltEffectSvg(ef, prog, opacity, isMobileLite);
+        } else if (ef.type === 'beam') {
+          const x1 = (ef.x + 0.5) * 100;
+          const y1 = (ef.y + 0.5) * 100;
+          const x2 = (ef.x2 + 0.5) * 100;
+          const y2 = (ef.y2 + 0.5) * 100;
+          svgHtml += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${ef.color}" stroke-width="8" stroke-linecap="round" opacity="${opacity}" />`;
+        } else if (ef.type === 'aoe' || ef.type === 'ring') {
+          const cx = (ef.x + 0.5) * 100;
+          const cy = (ef.y + 0.5) * 100;
+          const r = ef.radius * 100 * (0.55 + prog * 0.45);
+          const fill = ef.type === 'aoe' ? ef.color : 'none';
+          const fillOp = ef.type === 'aoe' ? opacity * 0.28 : 0;
+          svgHtml += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" fill-opacity="${fillOp}" stroke="${ef.color}" stroke-width="6" opacity="${opacity}" />`;
+        }
       });
     }
+    els.battleSvg.innerHTML = svgHtml;
+
+    // 3. Chữ sát thương / hồi máu / tên chiêu bay lên
+    // Tắt hiệu ứng hình ảnh -> tên chiêu (kind === 'ult-name') cũng tắt theo (Brief 10 Mục 4)
+    els.battleFloats.innerHTML = '';
+    const showFloats = !Settings || Settings.getState().showFloatText;
+    bState.floatTexts.forEach((ft) => {
+      if (ft.kind === 'ult-name') {
+        if (!showVfx) return;
+      } else if (!showFloats) {
+        return;
+      }
+      const prog = (now - ft.createdAt) / ft.duration;
+      const el = document.createElement('div');
+      el.className = `float-text kind-${ft.kind || 'info'}`;
+      const leftPct = ((ft.x + 0.5) / CONFIG.BOARD_COLS) * 100;
+      const topPct = ((ft.y + 0.5) / (CONFIG.BOARD_ROWS_PER_SIDE * 2)) * 100 - prog * 6;
+      el.style.left = `${leftPct}%`;
+      el.style.top = `${topPct}%`;
+      el.style.color = ft.color;
+      el.style.opacity = String(Math.max(0, 1 - prog * 0.85));
+      el.textContent = ft.text;
+      els.battleFloats.appendChild(el);
+    });
   }
 
   function renderLootModal() {
@@ -1133,6 +1939,7 @@
         showLog(res.message, !res.ok);
         renderAll();
       });
+      ItemTooltip.bindElement(card, itemId);
       els.lootChoices.appendChild(card);
     });
 
@@ -1196,7 +2003,7 @@
             const survivalTxt = st.alive ? 'Vô địch' : `Vòng ${st.eliminatedRound || s.round}`;
             return `<tr${cls}>
               <td><b>#${st.rank}</b></td>
-              <td>${st.isPlayer ? '<b>Bạn</b>' : st.name}</td>
+              <td>${st.isPlayer ? `<b>${st.name}</b>` : st.name}</td>
               <td>${factionTxt}</td>
               <td>${survivalTxt}</td>
             </tr>`;
@@ -1208,7 +2015,7 @@
             <thead>
               <tr>
                 <th>Hạng</th>
-                <th>Người chơi / Bot</th>
+                <th>Người chơi</th>
                 <th>Phe chính</th>
                 <th>Sống sót</th>
               </tr>
@@ -1283,6 +2090,49 @@
       }
     }
 
+    // Nếu đang trong Giải đấu nhỏ -> ghi điểm giải & hiện bảng tổng điểm giải (Brief 10 Mục 5)
+    if (Tournament && Tournament.isActive() && is8p && res.finalStandings) {
+      const board = Tournament.recordMatchStandings(res.finalStandings);
+      const ts = Tournament.state;
+      if (els.tournamentModal && board) {
+        const isFinal = ts.finished;
+        const playerRow = board.find((x) => x.isPlayer);
+        els.tournamentModalTitle.textContent = isFinal
+          ? `🏅 TỔNG KẾT GIẢI ĐẤU — HẠNG #${playerRow ? playerRow.tournamentRank : '?'}`
+          : `🏅 Bảng điểm Giải đấu (Sau Ván ${ts.currentMatch}/${ts.totalMatches})`;
+        els.tournamentSubtitle.textContent = isFinal
+          ? `Hoàn thành 3/3 ván! Tổng điểm giải của bạn: ${playerRow ? playerRow.totalPts : 0} điểm. ${res.rankUpdate ? res.rankUpdate.note : ''}`
+          : `Ván ${ts.currentMatch}: Hạng #${res.playerPlacement}. ${res.rankUpdate ? res.rankUpdate.note : ''}`;
+        const rowsHtml = board
+          .map((row) => {
+            const cls = row.isPlayer ? ' class="summary-row-player"' : '';
+            const ptsCols = [0, 1, 2].map((i) => `<td>${row.matchPts[i] != null ? row.matchPts[i] : '—'}</td>`).join('');
+            return `<tr${cls}>
+              <td><b>#${row.tournamentRank}</b></td>
+              <td>${row.isPlayer ? `<b>${row.name}</b>` : row.name}</td>
+              ${ptsCols}
+              <td><b>${row.totalPts}</b></td>
+            </tr>`;
+          })
+          .join('');
+        els.tournamentTableWrap.innerHTML = `
+          <table class="summary-table">
+            <thead><tr><th>Hạng</th><th>Người chơi</th><th>V1</th><th>V2</th><th>V3</th><th>Tổng</th></tr></thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        `;
+        if (els.btnTournamentNext) {
+          els.btnTournamentNext.classList.toggle('hidden', isFinal);
+          els.btnTournamentNext.textContent = `▶ Ván kế tiếp (Ván ${ts.currentMatch + 1}/${ts.totalMatches})`;
+        }
+        if (els.btnTournamentExit) {
+          els.btnTournamentExit.textContent = isFinal ? '← Về sảnh' : 'Thoát giải';
+        }
+        els.tournamentModal.classList.remove('hidden');
+        return;
+      }
+    }
+
     els.gameoverModal.classList.remove('hidden');
   }
 
@@ -1308,6 +2158,8 @@
 
     s.phase = 'battle';
     s.scoutingId = null;
+    dragSource = null;
+    clearDropHighlights();
     s.selected = null;
     s.selectedItemIndex = null;
     renderAll();
@@ -1344,6 +2196,9 @@
           els.battleTimer.classList.add('hidden');
 
           const res = Game.resolveRoundResult(st);
+          if (st.outcome === 'win') Sfx.play('win');
+          else if (st.outcome === 'lose') Sfx.play('lose');
+          if (res.droppedItems && res.droppedItems.length > 0) Sfx.play('loot');
           showLog(res.message, false);
           renderAll();
           if (res.gameOver) {
@@ -1493,15 +2348,152 @@
     renderLootModal();
   }
 
+  function renderHistoryModal() {
+    if (!els.historyStats || !els.historyList || !MatchHistory) return;
+    const stats = MatchHistory.getStats();
+    const list = MatchHistory.getAll();
+
+    els.historyStats.innerHTML = `
+      <div class="hstat-card"><span class="hstat-val">${stats.totalGames}</span><span class="hstat-lbl">Tổng số ván</span></div>
+      <div class="hstat-card"><span class="hstat-val">${stats.wins1v1}/${stats.games1v1} (${stats.winRate1v1}%)</span><span class="hstat-lbl">Thắng Đấu đơn</span></div>
+      <div class="hstat-card"><span class="hstat-val">${stats.games8p} ván</span><span class="hstat-lbl">Đấu 8 người</span></div>
+      <div class="hstat-card"><span class="hstat-val">${stats.top4Rate8p}% / ${stats.top1Rate8p}%</span><span class="hstat-lbl">Top 4 / Top 1 (8p)</span></div>
+      <div class="hstat-card"><span class="hstat-val">${stats.bestPlacement8p != null ? '#' + stats.bestPlacement8p : '—'}</span><span class="hstat-lbl">Hạng 8p tốt nhất</span></div>
+      <div class="hstat-card"><span class="hstat-val">${stats.currentWinStreak} / ${stats.longestWinStreak}</span><span class="hstat-lbl">Chuỗi hiện tại / dài nhất</span></div>
+    `;
+
+    // Khu Thống kê sâu (Brief 10 Mục 6)
+    if (els.historyDeepStats) {
+      const topUnitTxt = stats.mostUsedUnit ? `${stats.mostUsedUnit.name} (${stats.mostUsedUnit.count} ván)` : 'Chưa có';
+      const topMvpTxt = stats.mostMvpUnit ? `${stats.mostMvpUnit.name} (${stats.mostMvpUnit.count} lần)` : 'Chưa có';
+      const factionRows = (stats.factionStats || [])
+        .map((fm) => {
+          const r1v1 = fm.winRate1v1 != null ? `1v1: ${fm.winRate1v1}%` : '';
+          const r8p = fm.avgPlacement8p != null ? `8p: TB #${fm.avgPlacement8p} (Top4 ${fm.top4Rate8p}%)` : '';
+          const detail = [r1v1, r8p].filter(Boolean).join(' • ') || '—';
+          return `<tr>
+            <td style="color:${fm.color}"><b>${fm.name}</b></td>
+            <td>${fm.count}</td>
+            <td>${detail}</td>
+          </tr>`;
+        })
+        .join('');
+
+      els.historyDeepStats.innerHTML = `
+        <div class="deep-stats-box">
+          <div class="deep-stats-head">📊 Thống kê sâu <span class="deep-stats-note">(tính trên ${stats.detailedGamesCount}/${stats.totalGames} ván có dữ liệu chi tiết)</span></div>
+          <div class="deep-stats-highlights">
+            <div><b>Tướng dùng nhiều nhất:</b> ${topUnitTxt}</div>
+            <div><b>Tướng hay MVP nhất:</b> ${topMvpTxt}</div>
+          </div>
+          ${
+            factionRows
+              ? `<table class="summary-table deep-faction-table"><thead><tr><th>Phe đã chọn</th><th>Số ván</th><th>Hiệu quả</th></tr></thead><tbody>${factionRows}</tbody></table>`
+              : '<div class="deep-stats-note">Chưa có dữ liệu chọn phe (chọn phe khi vào ván để thống kê).</div>'
+          }
+        </div>
+      `;
+    }
+
+    if (list.length === 0) {
+      els.historyList.innerHTML = '<div class="history-empty">Chưa có ván đấu nào được ghi nhận.</div>';
+      return;
+    }
+
+    const fmtDate = (iso) => {
+      try {
+        const d = new Date(iso);
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      } catch (_) {
+        return '—';
+      }
+    };
+
+    const rows = list
+      .map((e) => {
+        const modeTxt = e.mode === CONFIG.MODE_8P ? '8 người' : 'Đấu đơn';
+        const resTxt =
+          e.mode === CONFIG.MODE_8P
+            ? `Hạng #${e.placement}`
+            : e.result === 'win'
+            ? 'Thắng'
+            : e.result === 'lose'
+            ? 'Thua'
+            : 'Hoà';
+        const resCls =
+          (e.mode === CONFIG.MODE_8P && e.placement <= 4) || e.result === 'win'
+            ? 'hist-win'
+            : e.result === 'draw'
+            ? 'hist-draw'
+            : 'hist-lose';
+        let ptsTxt = '';
+        if (e.gatekeeperOutcome === 'passed') ptsTxt = 'Qua cổng';
+        else if (e.gatekeeperOutcome === 'stayed') ptsTxt = 'Ở lại cổng';
+        else ptsTxt = e.deltaPoints > 0 ? `+${e.deltaPoints}` : String(e.deltaPoints);
+
+        return `<tr>
+          <td>${fmtDate(e.timestamp)}</td>
+          <td>${modeTxt}</td>
+          <td class="${resCls}"><b>${resTxt}</b></td>
+          <td>V${e.round}</td>
+          <td>${ptsTxt}</td>
+        </tr>`;
+      })
+      .join('');
+
+    els.historyList.innerHTML = `
+      <table class="summary-table history-table">
+        <thead>
+          <tr>
+            <th>Ngày giờ</th>
+            <th>Chế độ</th>
+            <th>Kết quả</th>
+            <th>Vòng</th>
+            <th>Điểm</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    `;
+  }
+
   function bindEvents() {
+    // Ẩn khung tooltip trang bị khi chạm ra ngoài trên mobile
+    document.addEventListener(
+      'touchstart',
+      (e) => {
+        if (!e.target.closest('[data-item-tooltip-id]') && !e.target.closest('#item-tooltip')) {
+          ItemTooltip.hide();
+        }
+      },
+      { passive: true }
+    );
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('[data-item-tooltip-id]') && !e.target.closest('#item-tooltip')) {
+        ItemTooltip.hide();
+      }
+    });
+
     els.btnReroll.addEventListener('click', () => {
       const res = Game.rerollShop(Game.state.player);
+      if (res.ok) Sfx.play('click');
       showLog(res.message, !res.ok);
       renderAll();
     });
 
+    if (els.btnLockShop) {
+      els.btnLockShop.addEventListener('click', () => {
+        const res = Game.toggleShopLock(Game.state.player);
+        Sfx.play('click');
+        showLog(res.message, !res.ok);
+        renderAll();
+      });
+    }
+
     els.btnBuyXp.addEventListener('click', () => {
       const res = Game.buyXp(Game.state.player);
+      if (res.ok) Sfx.play('click');
       showLog(res.message, !res.ok);
       renderAll();
     });
@@ -1513,6 +2505,7 @@
       }
       const res = Game.sellUnit(Game.state.player, Game.state.selected);
       if (res.ok) {
+        Sfx.play('sell');
         showLog(Game.state.lastLog, false);
       } else {
         showLog(res.message, true);
@@ -1520,7 +2513,10 @@
       renderAll();
     });
 
-    els.btnFight.addEventListener('click', startBattleFlow);
+    els.btnFight.addEventListener('click', () => {
+      Sfx.play('click');
+      startBattleFlow();
+    });
 
     // Tiện ích tốc độ ×1/×2/×4, Tạm dừng, Bỏ qua trận, Bật/tắt số bay
     els.speedBtns.forEach((btn) => {
@@ -1565,6 +2561,24 @@
       });
     }
 
+    if (els.btnSfxToggle) {
+      els.btnSfxToggle.addEventListener('click', () => {
+        Sfx.toggleMute();
+      });
+    }
+
+    if (els.rngSfxVolume) {
+      els.rngSfxVolume.addEventListener('input', () => {
+        Sfx.setVolumePercent(els.rngSfxVolume.value);
+      });
+    }
+
+    if (els.chkBattleVfx) {
+      els.chkBattleVfx.addEventListener('change', () => {
+        if (Settings) Settings.setShowBattleVfx(els.chkBattleVfx.checked);
+      });
+    }
+
     els.btnPool.addEventListener('click', () => {
       renderPoolModal();
       els.poolModal.classList.remove('hidden');
@@ -1586,29 +2600,797 @@
       renderAll();
     });
 
-    const startNewGame = (mode) => {
+    const clearLobbyTimers = () => {
+      lobbyRevealTimers.forEach((id) => clearTimeout(id));
+      lobbyRevealTimers = [];
+    };
+
+    const renderFactionPickerInto = (container) => {
+      if (!container) return;
+      container.innerHTML = '';
+      const options = [{ id: null, name: 'Không chọn', color: '#94a3b8' }].concat(
+        Object.values(DATA.FACTIONS).map((f) => ({ id: f.id, name: f.name, color: f.color }))
+      );
+      options.forEach((opt) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'faction-pick-chip';
+        if (selectedPreferredFaction === opt.id) btn.classList.add('is-selected');
+        btn.textContent = opt.name;
+        btn.style.setProperty('--f-color', opt.color);
+        btn.addEventListener('click', () => {
+          Sfx.play('click');
+          selectedPreferredFaction = opt.id;
+          renderFactionPickerInto(els.factionPick1v1);
+          renderFactionPickerInto(els.factionPick8p);
+        });
+        container.appendChild(btn);
+      });
+    };
+
+    const renderCodexModal = (tab = 'units') => {
+      if (!els.codexBody) return;
+      if (els.tabCodexUnits) els.tabCodexUnits.classList.toggle('is-active', tab === 'units');
+      if (els.tabCodexItems) els.tabCodexItems.classList.toggle('is-active', tab === 'items');
+
+      if (tab === 'units') {
+        let html = '';
+        Object.values(DATA.FACTIONS).forEach((f) => {
+          const list = DATA.UNITS.filter((u) => u.faction === f.id);
+          html += `<div class="codex-group">
+            <div class="pool-group-title" style="color:${f.color}">${f.name} (${list.length} tướng)</div>
+            <div class="codex-unit-grid">
+              ${list
+                .map((u) => {
+                  const cls = DATA.getClassById(u.classId);
+                  return `<div class="codex-unit-card">
+                    <img class="codex-unit-img" src="sprites/${u.id}.png" alt="${u.name}" onerror="this.style.display='none'" />
+                    <div class="codex-unit-info">
+                      <div class="codex-unit-name">${u.name} <span class="shop-price">${u.cost}v</span></div>
+                      <div class="codex-unit-meta">${cls ? cls.name : u.classId} • ${u.skillName}</div>
+                    </div>
+                  </div>`;
+                })
+                .join('')}
+            </div>
+          </div>`;
+        });
+        els.codexBody.innerHTML = html;
+      } else {
+        els.codexBody.innerHTML = '';
+        const wrap = document.createElement('div');
+        wrap.className = 'codex-item-grid';
+        DATA.ITEMS.forEach((it) => {
+          const card = document.createElement('div');
+          card.className = `codex-item-card type-${it.type}`;
+          card.appendChild(createItemIconEl(it.id, 'size-md'));
+          const info = document.createElement('div');
+          info.className = 'codex-item-info';
+          info.innerHTML = `<div class="codex-unit-name">${it.name}</div>
+            <div class="codex-unit-meta">${it.statsText}</div>
+            <div class="codex-item-desc"><b>${it.passiveName}:</b> ${it.passiveDesc}</div>`;
+          card.appendChild(info);
+          ItemTooltip.bindElement(card, it.id);
+          wrap.appendChild(card);
+        });
+        els.codexBody.appendChild(wrap);
+      }
+    };
+
+    const startNewGame = (mode, customOpts = {}) => {
       if (finishTimeoutId) {
         clearTimeout(finishTimeoutId);
         finishTimeoutId = null;
       }
+      clearLobbyTimers();
+      dragSource = null;
+      clearDropHighlights();
       Battle.stop();
       els.boardStage.classList.remove('in-battle');
       els.battleLayer.classList.add('hidden');
       els.battleTimer.classList.add('hidden');
       els.gameoverModal.classList.add('hidden');
       els.lootModal.classList.add('hidden');
+      if (els.startModal) els.startModal.classList.add('hidden');
       if (els.modeModal) els.modeModal.classList.add('hidden');
+      if (els.lobbyModal) els.lobbyModal.classList.add('hidden');
       const targetMode = mode || (Game.state && Game.state.mode) || CONFIG.MODE_1V1;
-      Game.init(targetMode);
+      const opts = Object.assign(
+        { preferredFaction: selectedPreferredFaction },
+        customOpts
+      );
+      Game.init(targetMode, opts);
+      pendingLobbyRoster = null;
       showLog(Game.state.lastLog, false);
       renderAll();
     };
 
-    const openModeModal = () => {
-      if (els.modeRankBadge && Rank) {
-        els.modeRankBadge.textContent = Rank.formatLabel();
+    const showQuestToast = ({ title, subtitle }) => {
+      if (!els.questToastContainer) return;
+      const el = document.createElement('div');
+      el.className = 'quest-toast';
+      el.innerHTML = `<div class="quest-toast-title">${title}</div>${subtitle ? `<div class="quest-toast-sub">${subtitle}</div>` : ''}`;
+      els.questToastContainer.appendChild(el);
+      setTimeout(() => {
+        el.classList.add('is-leaving');
+        setTimeout(() => el.remove(), 350);
+      }, 3400);
+    };
+
+    const syncRankBadges = () => {
+      const lbl = Rank ? Rank.formatLabel() : '';
+      if (els.startRankBadge) els.startRankBadge.textContent = lbl;
+      if (els.modeRankBadge) els.modeRankBadge.textContent = lbl;
+      if (els.homePlayerName) els.homePlayerName.textContent = CONFIG.PLAYER_DISPLAY_NAME || 'Nghĩa';
+      if (Quests) {
+        const frame = Quests.getSelectedFrame();
+        const title = Quests.getState().selectedTitle;
+        if (els.homePlayerAvatar) {
+          els.homePlayerAvatar.className = `player-avatar-img frame-${frame.id}`;
+        }
+        if (els.homePlayerTitle) {
+          if (title) {
+            els.homePlayerTitle.textContent = title;
+            els.homePlayerTitle.classList.remove('hidden');
+          } else {
+            els.homePlayerTitle.classList.add('hidden');
+          }
+        }
       }
+    };
+
+    const renderQuestsModal = (tab = 'daily') => {
+      if (!els.questsBody || !Quests) return;
+      const qs = Quests.getState();
+      if (els.questsTotalPoints) els.questsTotalPoints.textContent = `${qs.points} điểm`;
+      if (els.tabQuestsDaily) els.tabQuestsDaily.classList.toggle('is-active', tab === 'daily');
+      if (els.tabQuestsAch) els.tabQuestsAch.classList.toggle('is-active', tab === 'ach');
+
+      if (tab === 'daily') {
+        const doneCnt = qs.daily.quests.filter((q) => q.completed).length;
+        const rows = qs.daily.quests
+          .map((q) => {
+            const pct = Math.min(100, Math.round((q.progress / q.target) * 100));
+            return `<div class="quest-card ${q.completed ? 'is-done' : ''}">
+              <div class="quest-card-head">
+                <span class="quest-title">${q.completed ? '✅ ' : ''}${q.title}</span>
+                <span class="quest-pts">+${CONFIG.DAILY_QUEST_POINTS || 10}đ</span>
+              </div>
+              <div class="quest-prog-bar"><div class="quest-prog-fill" style="width:${pct}%"></div></div>
+              <div class="quest-prog-txt">${q.progress} / ${q.target}</div>
+            </div>`;
+          })
+          .join('');
+        els.questsBody.innerHTML = `
+          <div class="quest-daily-head">Ngày ${qs.daily.dateStr} • Hoàn thành ${doneCnt}/3 (${qs.daily.allClearClaimed ? 'Đã nhận thưởng +15đ!' : 'Xong cả 3 nhận thêm +15 điểm'})</div>
+          <div class="quest-list">${rows}</div>
+        `;
+      } else {
+        // Tab Thành tựu + chọn Khung avatar + chọn Danh hiệu
+        const unlockedFrames = Quests.getUnlockedFrames();
+        const frameBtns = (CONFIG.AVATAR_FRAMES || [])
+          .map((f) => {
+            const isUnlocked = unlockedFrames.some((u) => u.id === f.id);
+            const isSel = qs.selectedFrameId === f.id;
+            return `<button type="button" class="btn-qol ${isSel ? 'is-active' : ''}" data-pick-frame="${f.id}" ${isUnlocked ? '' : 'disabled'}>
+              ${f.name} (${f.minPoints}đ)${isUnlocked ? '' : ' 🔒'}
+            </button>`;
+          })
+          .join('');
+
+        const titleBtns = [`<button type="button" class="btn-qol ${!qs.selectedTitle ? 'is-active' : ''}" data-pick-title="">Không đeo</button>`]
+          .concat(
+            (CONFIG.ACHIEVEMENT_GROUPS || []).map((g) => {
+              const isUnlocked = qs.unlockedTitles.includes(g.titleReward);
+              const isSel = qs.selectedTitle === g.titleReward;
+              return `<button type="button" class="btn-qol ${isSel ? 'is-active' : ''}" data-pick-title="${g.titleReward}" ${isUnlocked ? '' : 'disabled'}>
+                👑 ${g.titleReward}${isUnlocked ? '' : ' 🔒'}
+              </button>`;
+            })
+          )
+          .join('');
+
+        const achRows = (CONFIG.ACHIEVEMENT_GROUPS || [])
+          .map((g) => {
+            const curVal = qs.counters[g.counterKey] || 0;
+            const msHtml = g.milestones
+              .map((m) => {
+                const done = Boolean(qs.claimedMilestones[`${g.id}_${m.target}`]);
+                const mLbl = m.label || String(m.target);
+                return `<span class="ach-ms-pill ${done ? 'is-done' : ''}">${done ? '✓ ' : ''}${mLbl} (+${m.points}đ)</span>`;
+              })
+              .join('');
+            return `<div class="quest-card">
+              <div class="quest-card-head">
+                <span class="quest-title">${g.name} <span class="deep-stats-note">(Danh hiệu: ${g.titleReward})</span></span>
+                <span class="quest-pts">Hiện tại: ${curVal}</span>
+              </div>
+              <div class="ach-ms-row">${msHtml}</div>
+            </div>`;
+          })
+          .join('');
+
+        els.questsBody.innerHTML = `
+          <div class="quest-cosmetic-box">
+            <div class="quest-cosmetic-title">🖼 Khung Avatar (Tổng: ${qs.points} điểm thành tựu):</div>
+            <div class="quest-cosmetic-row">${frameBtns}</div>
+            <div class="quest-cosmetic-title" style="margin-top:6px">👑 Danh hiệu hiển thị cạnh tên:</div>
+            <div class="quest-cosmetic-row">${titleBtns}</div>
+          </div>
+          <div class="quest-list">${achRows}</div>
+        `;
+
+        els.questsBody.querySelectorAll('[data-pick-frame]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            Quests.selectFrame(btn.dataset.pickFrame);
+            syncRankBadges();
+            renderQuestsModal('ach');
+          });
+        });
+        els.questsBody.querySelectorAll('[data-pick-title]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            Quests.selectTitle(btn.dataset.pickTitle || null);
+            syncRankBadges();
+            renderQuestsModal('ach');
+          });
+        });
+      }
+    };
+
+    const openModeModal = () => {
+      syncRankBadges();
+      renderFactionPickerInto(els.factionPick1v1);
+      if (els.startModal) els.startModal.classList.add('hidden');
+      if (els.lobbyModal) els.lobbyModal.classList.add('hidden');
       if (els.modeModal) els.modeModal.classList.remove('hidden');
+    };
+
+    const openLobbyModal = (isTournament = false) => {
+      clearLobbyTimers();
+      syncRankBadges();
+      pendingLobbyIsTournament = Boolean(isTournament);
+      if (els.lobbyModalTitle) {
+        els.lobbyModalTitle.textContent = pendingLobbyIsTournament
+          ? '🏅 Phòng chờ — Giải đấu nhỏ (3 ván)'
+          : '🏆 Phòng chờ — Đấu 8 người';
+      }
+      pendingLobbyRoster = Game.prepareLobbyRoster((CONFIG.LOBBY_8P_COUNT || 8) - 1);
+      renderFactionPickerInto(els.factionPick8p);
+      if (els.startModal) els.startModal.classList.add('hidden');
+      if (els.modeModal) els.modeModal.classList.add('hidden');
+      if (els.lobbyModal) els.lobbyModal.classList.remove('hidden');
+
+      if (els.lobbySlots) {
+        els.lobbySlots.innerHTML = '';
+        // Tạo 8 ô: ô người chơi Nghĩa ở vị trí trung tâm (index 3), 7 ô bot xung quanh xuất hiện lần lượt ~0.3s/ô
+        const playerCard = {
+          isPlayer: true,
+          name: CONFIG.PLAYER_DISPLAY_NAME || 'Nghĩa',
+          rankLabel: Rank ? Rank.formatLabel() : '',
+          avatarSrc: 'assets/images/start-bg.jpg',
+        };
+        const ordered = [];
+        for (let i = 0; i < 3; i++) ordered.push({ isPlayer: false, botIdx: i, data: pendingLobbyRoster[i] });
+        ordered.push(playerCard);
+        for (let i = 3; i < pendingLobbyRoster.length; i++) {
+          ordered.push({ isPlayer: false, botIdx: i, data: pendingLobbyRoster[i] });
+        }
+
+        ordered.forEach((slot) => {
+          const card = document.createElement('div');
+          card.className = slot.isPlayer ? 'lobby-slot is-player is-revealed' : 'lobby-slot is-waiting';
+          if (slot.isPlayer) {
+            const pFrame = Quests ? Quests.getSelectedFrame() : { id: 'none' };
+            const pTitle = Quests ? Quests.getState().selectedTitle : null;
+            card.innerHTML = `
+              <img class="lobby-avatar frame-${pFrame.id}" src="${slot.avatarSrc}" alt="${slot.name}" />
+              <div class="lobby-slot-name">${slot.name}${pTitle ? ` <span class="player-title-pill">${pTitle}</span>` : ''}</div>
+              <div class="lobby-slot-rank">${slot.rankLabel}</div>
+            `;
+          } else {
+            card.innerHTML = `<div class="lobby-waiting-txt">Đang vào phòng...</div>`;
+            const delay = (slot.botIdx + 1) * (CONFIG.LOBBY_BOT_REVEAL_MS || 300);
+            const tid = setTimeout(() => {
+              const b = slot.data;
+              card.classList.remove('is-waiting');
+              card.classList.add('is-revealed');
+              card.innerHTML = `
+                <img class="lobby-avatar" src="sprites/${b.avatarUnitId}.png" alt="${b.name}" onerror="this.style.display='none'" />
+                <div class="lobby-slot-name">${b.name}</div>
+                <div class="lobby-slot-rank">${b.displayRankLabel}</div>
+              `;
+            }, delay);
+            lobbyRevealTimers.push(tid);
+          }
+          els.lobbySlots.appendChild(card);
+        });
+      }
+    };
+
+    const openStartModal = () => {
+      clearLobbyTimers();
+      pendingLobbyRoster = null;
+      pendingLobbyIsTournament = false;
+      inPracticeBattle = false;
+      if (Tournament) Tournament.cancel();
+      syncRankBadges();
+      if (els.modeModal) els.modeModal.classList.add('hidden');
+      if (els.lobbyModal) els.lobbyModal.classList.add('hidden');
+      if (els.tournamentModal) els.tournamentModal.classList.add('hidden');
+      if (els.practiceModal) els.practiceModal.classList.add('hidden');
+      if (els.gameoverModal) els.gameoverModal.classList.add('hidden');
+      if (els.startModal) els.startModal.classList.remove('hidden');
+    };
+
+    // =========================================================================
+    // CHẾ ĐỘ LUYỆN TẬP ĐẦY ĐỦ (68 TƯỚNG, 10 ĐỘI MẪU, SOLO 7 BOSS — BRIEF 10 MỤC 3)
+    // =========================================================================
+    const mkEmptyPracBoard = () =>
+      Array.from({ length: CONFIG.BOARD_ROWS_PER_SIDE }, () => Array(CONFIG.BOARD_COLS).fill(null));
+
+    const practiceState = {
+      editingSide: 'player', // 'player' | 'enemy'
+      enemyMode: 'custom',   // 'custom' | 'boss'
+      bossRound: 30,
+      playerBoard: mkEmptyPracBoard(),
+      enemyBoard: mkEmptyPracBoard(),
+      selectedLoc: null, // { side: 'player'|'enemy', row, col }
+      pickedUnitId: null,
+      factionFilter: 'all',
+      uidSeq: 1,
+    };
+
+    const countPracBoard = (board) => {
+      let n = 0;
+      for (let r = 0; r < CONFIG.BOARD_ROWS_PER_SIDE; r++) {
+        for (let c = 0; c < CONFIG.BOARD_COLS; c++) if (board[r][c]) n++;
+      }
+      return n;
+    };
+
+    const formatPracSynergySummary = (board, label) => {
+      const cnt = countPracBoard(board);
+      const syn = Game.computeSynergies ? Game.computeSynergies(board) : null;
+      if (!syn) return `${label}: ${cnt}/9`;
+      const tags = [];
+      Object.values(syn.factions || {}).forEach((f) => {
+        if (f.tier > 0) tags.push(`${f.name}(${f.count}${f.hiddenActive ? '★' : ''})`);
+      });
+      Object.values(syn.classes || {}).forEach((c) => {
+        if (c.tier > 0) tags.push(`${c.name}(${c.count}${c.hiddenActive ? '★' : ''})`);
+      });
+      return `${label}: ${cnt}/9${tags.length ? ' • ' + tags.join(', ') : ''}`;
+    };
+
+    const renderPracticeUnitEditor = () => {
+      if (!els.pracUnitEditor) return;
+      const sel = practiceState.selectedLoc;
+      if (!sel) {
+        els.pracUnitEditor.classList.add('hidden');
+        els.pracUnitEditor.innerHTML = '';
+        return;
+      }
+      const board = sel.side === 'player' ? practiceState.playerBoard : practiceState.enemyBoard;
+      const inst = board[sel.row] && board[sel.row][sel.col];
+      if (!inst) {
+        practiceState.selectedLoc = null;
+        els.pracUnitEditor.classList.add('hidden');
+        return;
+      }
+      const u = DATA.getUnitById(inst.unitId);
+      const items = inst.items || [];
+      els.pracUnitEditor.classList.remove('hidden');
+      els.pracUnitEditor.innerHTML = `
+        <div class="prac-ed-head">
+          <b>${u ? u.name : inst.unitId} (${inst.star}★)</b>
+          <div class="prac-ed-stars">
+            <button type="button" class="btn-qol ${inst.star === 1 ? 'is-active' : ''}" data-pstar="1">1★</button>
+            <button type="button" class="btn-qol ${inst.star === 2 ? 'is-active' : ''}" data-pstar="2">2★</button>
+            <button type="button" class="btn-qol ${inst.star === 3 ? 'is-active' : ''}" data-pstar="3">3★</button>
+            <button type="button" class="btn-qol btn-qol-warn" id="btn-prac-del-unit">Xoá</button>
+          </div>
+        </div>
+        <div class="prac-ed-items-row">
+          <span>Đồ đang đeo (${items.length}/3 — bấm để tháo):</span>
+          <div id="prac-equipped-list" class="prac-equipped-list"></div>
+        </div>
+        <div class="prac-ed-add-row">
+          <select id="sel-prac-add-item" class="prac-select"></select>
+          <button type="button" class="btn-qol" id="btn-prac-add-item" ${items.length >= 3 ? 'disabled' : ''}>+ Gắn đồ</button>
+        </div>
+      `;
+
+      els.pracUnitEditor.querySelectorAll('[data-pstar]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          inst.star = Number(btn.dataset.pstar) || 1;
+          renderPracticeModal();
+        });
+      });
+      const delBtn = els.pracUnitEditor.querySelector('#btn-prac-del-unit');
+      if (delBtn) {
+        delBtn.addEventListener('click', () => {
+          board[sel.row][sel.col] = null;
+          practiceState.selectedLoc = null;
+          renderPracticeModal();
+        });
+      }
+      const eqList = els.pracUnitEditor.querySelector('#prac-equipped-list');
+      items.forEach((itId, idx) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'btn-qol';
+        const it = DATA.getItemById(itId);
+        chip.textContent = `${it ? it.name : itId} ×`;
+        ItemTooltip.bindElement(chip, itId);
+        chip.addEventListener('click', () => {
+          inst.items.splice(idx, 1);
+          renderPracticeModal();
+        });
+        eqList.appendChild(chip);
+      });
+      const selItem = els.pracUnitEditor.querySelector('#sel-prac-add-item');
+      DATA.ITEMS.forEach((it) => {
+        const opt = document.createElement('option');
+        opt.value = it.id;
+        opt.textContent = `${it.name} (${it.statsText})`;
+        selItem.appendChild(opt);
+      });
+      const addBtn = els.pracUnitEditor.querySelector('#btn-prac-add-item');
+      if (addBtn) {
+        addBtn.addEventListener('click', () => {
+          if (inst.items.length < 3 && selItem.value) {
+            inst.items.push(selItem.value);
+            renderPracticeModal();
+          }
+        });
+      }
+    };
+
+    const renderPracticeBoardSide = (container, board, side) => {
+      if (!container) return;
+      container.innerHTML = '';
+      const isBossMode = side === 'enemy' && practiceState.enemyMode === 'boss';
+      const bossDef = isBossMode ? DATA.getPveMonsterByRound(practiceState.bossRound) : null;
+
+      for (let r = 0; r < CONFIG.BOARD_ROWS_PER_SIDE; r++) {
+        for (let c = 0; c < CONFIG.BOARD_COLS; c++) {
+          const cell = document.createElement('div');
+          cell.className = 'board-cell';
+          if (isBossMode && bossDef) {
+            if (bossDef.sizeCells === 2 && (r === 1 || r === 2) && (c === 3 || c === 4)) {
+              cell.classList.add('is-boss-2x2-cell');
+              if (r === 1 && c === 3) {
+                const tok = document.createElement('div');
+                tok.className = 'pve-token is-boss';
+                tok.innerHTML = `<span class="unit-placeholder-name">${bossDef.name} (2×2)</span>`;
+                cell.appendChild(tok);
+              }
+            } else if ((bossDef.sizeCells || 1) === 1 && r === 2 && c === 4) {
+              const tok = document.createElement('div');
+              tok.className = `pve-token${bossDef.isBoss ? ' is-boss' : ''}`;
+              tok.innerHTML = `<span class="unit-placeholder-name">${bossDef.name}</span>`;
+              cell.appendChild(tok);
+            }
+          } else {
+            const inst = board[r][c];
+            const isSel =
+              practiceState.selectedLoc &&
+              practiceState.selectedLoc.side === side &&
+              practiceState.selectedLoc.row === r &&
+              practiceState.selectedLoc.col === c;
+            if (isSel) cell.classList.add('is-selected');
+            if (inst) cell.appendChild(createUnitTokenEl(inst));
+
+            cell.addEventListener('click', () => {
+              practiceState.editingSide = side;
+              // 1. Nếu đang chọn 1 tướng từ danh mục 68 loài -> đặt vào ô trống
+              if (practiceState.pickedUnitId && !inst) {
+                if (countPracBoard(board) >= CONFIG.MAX_LEVEL) {
+                  showLog(`Mỗi đội tối đa ${CONFIG.MAX_LEVEL} tướng!`, true);
+                  return;
+                }
+                board[r][c] = {
+                  uid: `prac_${practiceState.uidSeq++}`,
+                  unitId: practiceState.pickedUnitId,
+                  star: 1,
+                  items: [],
+                };
+                practiceState.selectedLoc = { side, row: r, col: c };
+                Sfx.play('place');
+                renderPracticeModal();
+                return;
+              }
+              // 2. Nếu đã chọn 1 tướng cùng bên -> dời hoặc đổi chỗ
+              if (practiceState.selectedLoc && practiceState.selectedLoc.side === side) {
+                if (isSel) {
+                  practiceState.selectedLoc = null;
+                } else {
+                  const sLoc = practiceState.selectedLoc;
+                  const tmp = board[r][c];
+                  board[r][c] = board[sLoc.row][sLoc.col];
+                  board[sLoc.row][sLoc.col] = tmp;
+                  practiceState.selectedLoc = { side, row: r, col: c };
+                  Sfx.play('place');
+                }
+                renderPracticeModal();
+                return;
+              }
+              // 3. Chọn tướng trên ô
+              if (inst) {
+                practiceState.pickedUnitId = null;
+                practiceState.selectedLoc = { side, row: r, col: c };
+                renderPracticeModal();
+              }
+            });
+          }
+          container.appendChild(cell);
+        }
+      }
+    };
+
+    const renderPracticeCatalog = () => {
+      if (!els.pracUnitCatalog) return;
+      els.pracUnitCatalog.innerHTML = '';
+      const list = DATA.UNITS.filter(
+        (u) => practiceState.factionFilter === 'all' || u.faction === practiceState.factionFilter
+      );
+      list.forEach((u) => {
+        const f = DATA.FACTIONS[u.faction];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'prac-cat-btn';
+        if (practiceState.pickedUnitId === u.id) btn.classList.add('is-selected');
+        btn.innerHTML = `<span style="color:${f ? f.color : '#fff'}">${u.name}</span> <span class="shop-price">${u.cost}v</span>`;
+        btn.addEventListener('click', () => {
+          practiceState.pickedUnitId = practiceState.pickedUnitId === u.id ? null : u.id;
+          practiceState.selectedLoc = null;
+          renderPracticeModal();
+        });
+        els.pracUnitCatalog.appendChild(btn);
+      });
+    };
+
+    const refreshPracticePresetDropdown = () => {
+      if (!els.selPracPreset) return;
+      const prevVal = els.selPracPreset.value;
+      els.selPracPreset.innerHTML = '';
+
+      const myList = PlayerPresets ? PlayerPresets.list() : [];
+      const grpMine = document.createElement('optgroup');
+      grpMine.label = `Đội hình của tôi (${myList.length}/${CONFIG.PRESETS_MAX_COUNT || 10})`;
+      if (myList.length === 0) {
+        const emptyOpt = document.createElement('option');
+        emptyOpt.value = '';
+        emptyOpt.disabled = true;
+        emptyOpt.textContent = '— Chưa lưu mẫu nào —';
+        grpMine.appendChild(emptyOpt);
+      } else {
+        myList.forEach((pr) => {
+          const o = document.createElement('option');
+          o.value = `my:${pr.name}`;
+          o.textContent = `★ ${pr.name} (${pr.units.length} tướng)`;
+          grpMine.appendChild(o);
+        });
+      }
+      els.selPracPreset.appendChild(grpMine);
+
+      const grpFac = document.createElement('optgroup');
+      grpFac.label = 'Đội mẫu theo phe (10 phe)';
+      Object.values(DATA.FACTIONS).forEach((f) => {
+        const o = document.createElement('option');
+        o.value = `fac:${f.id}`;
+        o.textContent = `Phe: ${f.name}`;
+        grpFac.appendChild(o);
+      });
+      els.selPracPreset.appendChild(grpFac);
+
+      if (prevVal && Array.from(els.selPracPreset.options).some((o) => o.value === prevVal)) {
+        els.selPracPreset.value = prevVal;
+      } else {
+        els.selPracPreset.value = 'fac:khoa-hoc';
+      }
+      if (els.btnPracDelPreset) {
+        els.btnPracDelPreset.classList.toggle('hidden', !els.selPracPreset.value.startsWith('my:'));
+      }
+    };
+
+    const renderPracticeModal = () => {
+      if (els.btnPracSidePlayer) els.btnPracSidePlayer.classList.toggle('is-active', practiceState.editingSide === 'player');
+      if (els.btnPracSideEnemy) els.btnPracSideEnemy.classList.toggle('is-active', practiceState.editingSide === 'enemy');
+      if (els.btnPracModeCustom) els.btnPracModeCustom.classList.toggle('is-active', practiceState.enemyMode === 'custom');
+      if (els.btnPracModeBoss) els.btnPracModeBoss.classList.toggle('is-active', practiceState.enemyMode === 'boss');
+      if (els.selPracBoss) {
+        els.selPracBoss.classList.toggle('hidden', practiceState.enemyMode !== 'boss');
+        els.selPracBoss.value = String(practiceState.bossRound);
+      }
+
+      // Trạng thái 2 nút Bóng ma của chính mình (Brief 11 Mục 6.2)
+      const hasSnap = Boolean(BoardSnapshots && BoardSnapshots.getLatest());
+      if (els.btnPracGhostBest) els.btnPracGhostBest.disabled = !hasSnap;
+      if (els.btnPracGhostLast) els.btnPracGhostLast.disabled = !hasSnap;
+      if (els.pracGhostHint) els.pracGhostHint.classList.toggle('hidden', hasSnap);
+
+      if (els.pracSynPlayer) {
+        els.pracSynPlayer.textContent = formatPracSynergySummary(practiceState.playerBoard, 'Đội mình');
+      }
+      if (els.pracSynEnemy) {
+        if (practiceState.enemyMode === 'boss') {
+          const boss = DATA.getPveMonsterByRound(practiceState.bossRound);
+          els.pracSynEnemy.textContent = boss
+            ? `Boss V${practiceState.bossRound}: ${boss.name} (HP ${boss.hp} / Công ${boss.atk} / Giáp ${boss.armor})`
+            : 'Solo Boss';
+        } else {
+          els.pracSynEnemy.textContent = formatPracSynergySummary(practiceState.enemyBoard, 'Đội địch');
+        }
+      }
+      renderPracticeBoardSide(els.pracBoardEnemy, practiceState.enemyBoard, 'enemy');
+      renderPracticeBoardSide(els.pracBoardPlayer, practiceState.playerBoard, 'player');
+      renderPracticeUnitEditor();
+      renderPracticeCatalog();
+    };
+
+    const openPracticeModal = () => {
+      refreshPracticePresetDropdown();
+      if (els.selPracFactionFilter && els.selPracFactionFilter.options.length === 0) {
+        const allOpt = document.createElement('option');
+        allOpt.value = 'all';
+        allOpt.textContent = 'Tất cả 10 phe (68 tướng)';
+        els.selPracFactionFilter.appendChild(allOpt);
+        Object.values(DATA.FACTIONS).forEach((f) => {
+          const o = document.createElement('option');
+          o.value = f.id;
+          o.textContent = f.name;
+          els.selPracFactionFilter.appendChild(o);
+        });
+      }
+      if (els.startModal) els.startModal.classList.add('hidden');
+      if (els.gameoverModal) els.gameoverModal.classList.add('hidden');
+      if (els.practiceModal) els.practiceModal.classList.remove('hidden');
+      renderPracticeModal();
+    };
+
+    const startPracticeBattle = () => {
+      if (countPracBoard(practiceState.playerBoard) === 0) {
+        showLog('Đội của bạn chưa có tướng nào! Hãy đặt tướng hoặc nạp đội mẫu trước.', true);
+        return;
+      }
+      if (practiceState.enemyMode === 'custom' && countPracBoard(practiceState.enemyBoard) === 0) {
+        showLog('Đội địch chưa có tướng nào! Hãy dựng đội địch, nạp đội mẫu hoặc chọn Solo Boss.', true);
+        return;
+      }
+
+      inPracticeBattle = true;
+      if (els.practiceModal) els.practiceModal.classList.add('hidden');
+      Game.state.phase = 'battle';
+      els.boardStage.classList.remove('vfx-4cost-hit');
+      renderControls();
+
+      const isBoss = practiceState.enemyMode === 'boss';
+      const pveMonster = isBoss ? DATA.getPveMonsterByRound(practiceState.bossRound) : null;
+      const round = isBoss ? practiceState.bossRound : 10;
+
+      const bState = Battle.start(
+        practiceState.playerBoard,
+        isBoss ? null : practiceState.enemyBoard,
+        {
+          pveMonster,
+          round,
+          speed: Settings ? Settings.getState().battleSpeed : 1,
+          onUpdate: (st) => renderBattleFrame(st),
+          onFinish: (st) => {
+            renderBattleFrame(st);
+            const label = st.outcome === 'win' ? 'THẮNG LUYỆN TẬP!' : st.outcome === 'lose' ? 'THUA LUYỆN TẬP!' : 'HOÀ (HẾT GIỜ)!';
+            els.battleBanner.textContent = label;
+            els.battleBanner.className = `battle-banner ${st.outcome}`;
+            if (st.outcome === 'win') Sfx.play('win');
+            else if (st.outcome === 'lose') Sfx.play('lose');
+
+            const delayMs = st.skipped ? 120 : 1100;
+            finishTimeoutId = setTimeout(() => {
+              finishTimeoutId = null;
+              els.boardStage.classList.remove('in-battle', 'vfx-4cost-hit');
+              els.battleLayer.classList.add('hidden');
+              els.battleTimer.classList.add('hidden');
+              Game.state.phase = 'prep';
+              renderControls();
+
+              // Hiện kết quả & bảng thống kê từng tướng của trận luyện tập (KHÔNG chạm Rank/Lịch sử!)
+              els.gameoverTitle.textContent = label;
+              els.gameoverTitle.className = `gameover-title ${st.outcome}`;
+              els.gameoverDesc.textContent = isBoss
+                ? `Luyện tập Solo Boss: ${pveMonster.name} (Không tính Rank / Lịch sử)`
+                : 'Luyện tập tự do 2 đội (Không tính Rank / Lịch sử)';
+              if (els.gameoverRank) els.gameoverRank.textContent = 'Chế độ Luyện tập — 2 đội đã được giữ nguyên.';
+              if (els.gameoverStandings) els.gameoverStandings.classList.add('hidden');
+              els.gameoverStats.innerHTML = `<span class="stat-pill">Thời gian: ${st.elapsed.toFixed(1)}s</span>`;
+
+              if (els.gameoverUnitTable) {
+                const list = (st.units || [])
+                  .filter((u) => u.team === 'player' && !u.isTurret && !u.isPveMonster)
+                  .map((u) => ({
+                    name: u.name,
+                    star: u.star,
+                    items: u.items || [],
+                    damageDealt: Math.round((u.stats && u.stats.damageDealt) || 0),
+                    damageTaken: Math.round((u.stats && u.stats.damageTaken) || 0),
+                    healingDone: Math.round((u.stats && u.stats.healingDone) || 0),
+                  }))
+                  .sort((a, b) => b.damageDealt - a.damageDealt);
+                els.gameoverUnitTable.innerHTML = '';
+                if (list.length > 0) {
+                  const table = document.createElement('table');
+                  table.className = 'summary-table';
+                  table.innerHTML = `<thead><tr><th>Tướng</th><th>ST gây</th><th>ST nhận</th><th>Hồi máu</th><th>Trang bị</th></tr></thead><tbody></tbody>`;
+                  const tbody = table.querySelector('tbody');
+                  const topDmg = list[0].damageDealt;
+                  list.forEach((entry, idx) => {
+                    const tr = document.createElement('tr');
+                    const isMvp = idx === 0 && topDmg > 0;
+                    if (isMvp) tr.className = 'summary-row-mvp';
+                    const tdName = document.createElement('td');
+                    tdName.innerHTML = `<b>${entry.name}</b> ${'★'.repeat(entry.star)}${isMvp ? '<span class="mvp-badge">MVP</span>' : ''}`;
+                    const tdD = document.createElement('td'); tdD.style.color = '#facc15'; tdD.textContent = String(entry.damageDealt);
+                    const tdT = document.createElement('td'); tdT.style.color = '#fca5a5'; tdT.textContent = String(entry.damageTaken);
+                    const tdH = document.createElement('td'); tdH.style.color = '#4ade80'; tdH.textContent = String(entry.healingDone);
+                    const tdI = document.createElement('td');
+                    const ib = document.createElement('div'); ib.className = 'summary-items-cell';
+                    entry.items.forEach((id) => ib.appendChild(createItemIconEl(id, 'size-sm')));
+                    tdI.appendChild(ib);
+                    tr.append(tdName, tdD, tdT, tdH, tdI);
+                    tbody.appendChild(tr);
+                  });
+                  els.gameoverUnitTable.appendChild(table);
+                }
+              }
+
+              if (els.btnPlayAgain) els.btnPlayAgain.textContent = '← Quay lại dựng đội';
+              els.gameoverModal.classList.remove('hidden');
+            }, delayMs);
+          },
+        }
+      );
+
+      setupBattleDom(bState);
+      renderBattleFrame(bState);
+    };
+
+    CLVT.Practice = {
+      state: practiceState,
+      open: openPracticeModal,
+      loadPreset: (side, factionId) => {
+        const b = Game.buildPresetTeamForFaction(factionId);
+        if (side === 'enemy') practiceState.enemyBoard = b;
+        else practiceState.playerBoard = b;
+        renderPracticeModal();
+      },
+      startBattle: startPracticeBattle,
+    };
+
+    const openSettingsModal = () => {
+      if (Game.state && Game.state.phase === 'battle' && !Battle.paused) {
+        Battle.setPaused(true);
+        wasAutoPausedBySettings = true;
+      } else {
+        wasAutoPausedBySettings = false;
+      }
+      Bgm.syncUi();
+      Sfx.syncUi();
+      if (els.chkFloatText && Settings) {
+        els.chkFloatText.checked = Boolean(Settings.getState().showFloatText);
+      }
+      if (els.chkBattleVfx && Settings) {
+        els.chkBattleVfx.checked = Settings.getState().showBattleVfx !== false;
+      }
+      if (els.settingsModal) els.settingsModal.classList.remove('hidden');
+    };
+
+    const closeSettingsModal = () => {
+      if (els.settingsModal) els.settingsModal.classList.add('hidden');
+      if (wasAutoPausedBySettings && Game.state && Game.state.phase === 'battle') {
+        Battle.setPaused(false);
+        renderControls();
+      }
+      wasAutoPausedBySettings = false;
     };
 
     if (els.btnExitScout) {
@@ -1618,20 +3400,275 @@
       });
     }
 
+    if (els.btnLobby1v1) els.btnLobby1v1.addEventListener('click', () => { Sfx.play('click'); openModeModal(); });
+    if (els.btnLobby8p) els.btnLobby8p.addEventListener('click', () => { Sfx.play('click'); openLobbyModal(false); });
+    if (els.btnLobbyTournament) els.btnLobbyTournament.addEventListener('click', () => { Sfx.play('click'); openLobbyModal(true); });
+    if (els.btnOpenPractice) els.btnOpenPractice.addEventListener('click', () => { Sfx.play('click'); openPracticeModal(); });
+    if (els.btnBackStart) els.btnBackStart.addEventListener('click', () => { Sfx.play('click'); openStartModal(); });
+    if (els.btnLobbyBack) els.btnLobbyBack.addEventListener('click', () => { Sfx.play('click'); openStartModal(); });
+
+    if (els.btnTournamentNext) {
+      els.btnTournamentNext.addEventListener('click', () => {
+        Sfx.play('click');
+        if (Tournament && Tournament.advanceToNextMatch()) {
+          if (els.tournamentModal) els.tournamentModal.classList.add('hidden');
+          const ts = Tournament.state;
+          startNewGame(CONFIG.MODE_8P, {
+            preferredFaction: ts.preferredFaction,
+            roster: ts.roster,
+          });
+        }
+      });
+    }
+    if (els.btnTournamentExit) {
+      els.btnTournamentExit.addEventListener('click', () => {
+        Sfx.play('click');
+        openStartModal();
+      });
+    }
+
+    if (els.btnPracticeExit) els.btnPracticeExit.addEventListener('click', () => { Sfx.play('click'); openStartModal(); });
+    if (els.btnPracSidePlayer) els.btnPracSidePlayer.addEventListener('click', () => { practiceState.editingSide = 'player'; renderPracticeModal(); });
+    if (els.btnPracSideEnemy) els.btnPracSideEnemy.addEventListener('click', () => { practiceState.editingSide = 'enemy'; renderPracticeModal(); });
+    if (els.btnPracModeCustom) els.btnPracModeCustom.addEventListener('click', () => { practiceState.enemyMode = 'custom'; renderPracticeModal(); });
+    if (els.btnPracModeBoss) els.btnPracModeBoss.addEventListener('click', () => { practiceState.enemyMode = 'boss'; practiceState.editingSide = 'player'; renderPracticeModal(); });
+    if (els.selPracBoss) els.selPracBoss.addEventListener('change', () => { practiceState.bossRound = Number(els.selPracBoss.value) || 30; renderPracticeModal(); });
+    if (els.selPracFactionFilter) els.selPracFactionFilter.addEventListener('change', () => { practiceState.factionFilter = els.selPracFactionFilter.value; renderPracticeCatalog(); });
+    if (els.btnPracLoadPreset) {
+      els.btnPracLoadPreset.addEventListener('click', () => {
+        Sfx.play('click');
+        const val = els.selPracPreset ? els.selPracPreset.value : 'fac:khoa-hoc';
+        let b = null;
+        if (val.startsWith('my:') && PlayerPresets) {
+          const name = val.slice(3);
+          const found = PlayerPresets.list().find((x) => x.name === name);
+          if (found) b = PlayerPresets.toBoard(found);
+        } else if (val.startsWith('fac:')) {
+          b = Game.buildPresetTeamForFaction(val.slice(4));
+        }
+        if (!b) return;
+        if (practiceState.editingSide === 'enemy' && practiceState.enemyMode === 'custom') {
+          practiceState.enemyBoard = b;
+        } else {
+          practiceState.playerBoard = b;
+        }
+        practiceState.selectedLoc = null;
+        renderPracticeModal();
+      });
+    }
+    if (els.selPracPreset) {
+      els.selPracPreset.addEventListener('change', () => {
+        if (els.btnPracDelPreset) {
+          els.btnPracDelPreset.classList.toggle('hidden', !els.selPracPreset.value.startsWith('my:'));
+        }
+      });
+    }
+    if (els.btnPracSavePreset) {
+      els.btnPracSavePreset.addEventListener('click', () => {
+        if (!PlayerPresets) return;
+        const targetBoard =
+          practiceState.editingSide === 'enemy' && practiceState.enemyMode === 'custom'
+            ? practiceState.enemyBoard
+            : practiceState.playerBoard;
+        if (countPracBoard(targetBoard) === 0) {
+          showLog('Bàn cờ đang trống, không thể lưu đội hình.', true);
+          return;
+        }
+        const syn = Game.computeSynergies(targetBoard);
+        const topFac = (syn.factionList || []).sort((a, b) => b.count - a.count)[0];
+        const defaultName = topFac ? `Đội ${topFac.name}` : 'Đội hình của tôi';
+        const name = global.prompt('Nhập tên để lưu đội hình mẫu:', defaultName);
+        if (!name || !name.trim()) return;
+        let res = PlayerPresets.save(name, targetBoard, false);
+        if (!res.ok && res.exists) {
+          if (global.confirm(res.message)) {
+            res = PlayerPresets.save(name, targetBoard, true);
+          } else {
+            return;
+          }
+        }
+        showLog(res.message, !res.ok);
+        refreshPracticePresetDropdown();
+        if (res.ok && els.selPracPreset) {
+          els.selPracPreset.value = `my:${res.preset.name}`;
+          if (els.btnPracDelPreset) els.btnPracDelPreset.classList.remove('hidden');
+        }
+      });
+    }
+    if (els.btnPracDelPreset) {
+      els.btnPracDelPreset.addEventListener('click', () => {
+        if (!PlayerPresets || !els.selPracPreset) return;
+        const val = els.selPracPreset.value;
+        if (!val.startsWith('my:')) return;
+        const name = val.slice(3);
+        if (!global.confirm(`Bạn có chắc muốn xoá đội hình mẫu "${name}"?`)) return;
+        PlayerPresets.remove(name);
+        refreshPracticePresetDropdown();
+      });
+    }
+    if (els.btnPracGhostBest) {
+      els.btnPracGhostBest.addEventListener('click', () => {
+        const snap = BoardSnapshots && BoardSnapshots.getStrongest();
+        if (!snap) return;
+        practiceState.enemyMode = 'custom';
+        practiceState.enemyBoard = BoardSnapshots.toBoard(snap);
+        practiceState.selectedLoc = null;
+        showLog(`Đã nạp Bóng ma mạnh nhất (Vòng ${snap.round}, ❤ ${snap.hp}) làm đội địch!`, false);
+        renderPracticeModal();
+      });
+    }
+    if (els.btnPracGhostLast) {
+      els.btnPracGhostLast.addEventListener('click', () => {
+        const snap = BoardSnapshots && BoardSnapshots.getLatest();
+        if (!snap) return;
+        practiceState.enemyMode = 'custom';
+        practiceState.enemyBoard = BoardSnapshots.toBoard(snap);
+        practiceState.selectedLoc = null;
+        showLog(`Đã nạp Bóng ma ván gần nhất (Vòng ${snap.round}) làm đội địch!`, false);
+        renderPracticeModal();
+      });
+    }
+
+    if (els.btnOpenQuestsStart) {
+      els.btnOpenQuestsStart.addEventListener('click', () => {
+        Sfx.play('click');
+        renderQuestsModal('daily');
+        if (els.questsModal) els.questsModal.classList.remove('hidden');
+      });
+    }
+    if (els.tabQuestsDaily) els.tabQuestsDaily.addEventListener('click', () => { Sfx.play('click'); renderQuestsModal('daily'); });
+    if (els.tabQuestsAch) els.tabQuestsAch.addEventListener('click', () => { Sfx.play('click'); renderQuestsModal('ach'); });
+    if (els.btnCloseQuests) {
+      els.btnCloseQuests.addEventListener('click', () => {
+        Sfx.play('click');
+        if (els.questsModal) els.questsModal.classList.add('hidden');
+      });
+    }
+    if (els.questsModal) {
+      els.questsModal.addEventListener('click', (e) => {
+        if (e.target === els.questsModal) els.questsModal.classList.add('hidden');
+      });
+    }
+    if (Quests) {
+      Quests.setToastHandler((info) => {
+        showQuestToast(info);
+        syncRankBadges();
+      });
+    }
+    if (els.btnPracClearSide) {
+      els.btnPracClearSide.addEventListener('click', () => {
+        if (practiceState.editingSide === 'enemy' && practiceState.enemyMode === 'custom') {
+          practiceState.enemyBoard = mkEmptyPracBoard();
+        } else {
+          practiceState.playerBoard = mkEmptyPracBoard();
+        }
+        practiceState.selectedLoc = null;
+        renderPracticeModal();
+      });
+    }
+    if (els.btnPracFight) els.btnPracFight.addEventListener('click', () => { Sfx.play('click'); startPracticeBattle(); });
+    if (els.btnOpenSettingsStart) els.btnOpenSettingsStart.addEventListener('click', () => { Sfx.play('click'); openSettingsModal(); });
+    if (els.btnSettings) els.btnSettings.addEventListener('click', () => { Sfx.play('click'); openSettingsModal(); });
+    if (els.btnCloseSettings) els.btnCloseSettings.addEventListener('click', () => { Sfx.play('click'); closeSettingsModal(); });
+    if (els.settingsModal) {
+      els.settingsModal.addEventListener('click', (e) => {
+        if (e.target === els.settingsModal) closeSettingsModal();
+      });
+    }
+
+    if (els.btnOpenCodexStart) {
+      els.btnOpenCodexStart.addEventListener('click', () => {
+        Sfx.play('click');
+        renderCodexModal('units');
+        if (els.codexModal) els.codexModal.classList.remove('hidden');
+      });
+    }
+    if (els.tabCodexUnits) els.tabCodexUnits.addEventListener('click', () => { Sfx.play('click'); renderCodexModal('units'); });
+    if (els.tabCodexItems) els.tabCodexItems.addEventListener('click', () => { Sfx.play('click'); renderCodexModal('items'); });
+    if (els.btnCloseCodex) {
+      els.btnCloseCodex.addEventListener('click', () => {
+        Sfx.play('click');
+        if (els.codexModal) els.codexModal.classList.add('hidden');
+      });
+    }
+    if (els.codexModal) {
+      els.codexModal.addEventListener('click', (e) => {
+        if (e.target === els.codexModal) els.codexModal.classList.add('hidden');
+      });
+    }
+
+    if (els.btnOpenHistoryStart) {
+      els.btnOpenHistoryStart.addEventListener('click', () => {
+        Sfx.play('click');
+        renderHistoryModal();
+        if (els.historyModal) els.historyModal.classList.remove('hidden');
+      });
+    }
+    if (els.btnCloseHistory) {
+      els.btnCloseHistory.addEventListener('click', () => {
+        Sfx.play('click');
+        if (els.historyModal) els.historyModal.classList.add('hidden');
+      });
+    }
+    if (els.historyModal) {
+      els.historyModal.addEventListener('click', (e) => {
+        if (e.target === els.historyModal) els.historyModal.classList.add('hidden');
+      });
+    }
+    if (els.btnClearHistory) {
+      els.btnClearHistory.addEventListener('click', () => {
+        if (!MatchHistory) return;
+        const ok = global.confirm('Bạn có chắc muốn xoá toàn bộ lịch sử đấu và đưa thống kê về 0?');
+        if (!ok) return;
+        MatchHistory.clear();
+        renderHistoryModal();
+      });
+    }
+
     els.btnReset.addEventListener('click', () => startNewGame());
-    els.btnPlayAgain.addEventListener('click', () => startNewGame());
-    if (els.btnMode) els.btnMode.addEventListener('click', openModeModal);
+    els.btnPlayAgain.addEventListener('click', () => {
+      if (inPracticeBattle) {
+        inPracticeBattle = false;
+        els.btnPlayAgain.textContent = 'Chơi lại';
+        els.gameoverModal.classList.add('hidden');
+        openPracticeModal();
+        return;
+      }
+      startNewGame();
+    });
+    if (els.btnMode) els.btnMode.addEventListener('click', openStartModal);
     if (els.btnChangeMode) {
       els.btnChangeMode.addEventListener('click', () => {
+        inPracticeBattle = false;
+        els.btnPlayAgain.textContent = 'Chơi lại';
         els.gameoverModal.classList.add('hidden');
-        openModeModal();
+        openStartModal();
       });
     }
     if (els.btnStart1v1) {
-      els.btnStart1v1.addEventListener('click', () => startNewGame(CONFIG.MODE_1V1));
+      els.btnStart1v1.addEventListener('click', () => {
+        Sfx.play('click');
+        if (Tournament) Tournament.cancel();
+        startNewGame(CONFIG.MODE_1V1, { preferredFaction: selectedPreferredFaction });
+      });
     }
     if (els.btnStart8p) {
-      els.btnStart8p.addEventListener('click', () => startNewGame(CONFIG.MODE_8P));
+      els.btnStart8p.addEventListener('click', () => {
+        Sfx.play('click');
+        if (pendingLobbyIsTournament && Tournament) {
+          const ts = Tournament.start(pendingLobbyRoster, selectedPreferredFaction);
+          startNewGame(CONFIG.MODE_8P, {
+            preferredFaction: ts.preferredFaction,
+            roster: ts.roster,
+          });
+        } else {
+          if (Tournament) Tournament.cancel();
+          startNewGame(CONFIG.MODE_8P, {
+            preferredFaction: selectedPreferredFaction,
+            roster: pendingLobbyRoster,
+          });
+        }
+      });
     }
   }
 
@@ -1642,10 +3679,26 @@
       Battle.setSpeed(cfg.battleSpeed);
     }
     Bgm.init();
+    Sfx.init();
+    if (MatchHistory) MatchHistory.load();
+    if (PlayerPresets) PlayerPresets.load();
+    if (BoardSnapshots) BoardSnapshots.load();
+    if (Quests) Quests.load();
     Game.init(CONFIG.MODE_1V1);
     bindEvents();
-    if (els.modeRankBadge && Rank) {
-      els.modeRankBadge.textContent = Rank.formatLabel();
+    if (Rank) {
+      const lbl = Rank.formatLabel();
+      if (els.startRankBadge) els.startRankBadge.textContent = lbl;
+      if (els.modeRankBadge) els.modeRankBadge.textContent = lbl;
+    }
+    if (Quests) {
+      const frame = Quests.getSelectedFrame();
+      const title = Quests.getState().selectedTitle;
+      if (els.homePlayerAvatar) els.homePlayerAvatar.className = `player-avatar-img frame-${frame.id}`;
+      if (els.homePlayerTitle && title) {
+        els.homePlayerTitle.textContent = title;
+        els.homePlayerTitle.classList.remove('hidden');
+      }
     }
     showLog(Game.state.lastLog, false);
     renderAll();

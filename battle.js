@@ -253,7 +253,8 @@
       u.alive &&
       !isStealthed(u, now) &&
       !(u.ghostStealthUntil > now) &&
-      !(u.iceStatueUntil > now)
+      !(u.iceStatueUntil > now) &&
+      !(u.jumpingUntil > now)
     );
   }
 
@@ -694,19 +695,84 @@
           });
         }
 
-        // Kích ẩn Nghề Ảnh Sát (Ám Sát): mở trận nhảy tới địch thấp máu nhất
-        if (syn.classes['anh-sat'] && syn.classes['anh-sat'].hiddenActive) {
-          teamUnits
-            .filter((u) => u.classId === 'anh-sat')
-            .forEach((u) => {
-              const prey = this.findLowestHpEnemy(u);
-              if (!prey) return;
-              const backOffset = prey.team === 'enemy' ? -0.75 : 0.75;
-              u.x = clamp(prey.x, 0, TOTAL_COLS - 1);
-              u.y = clamp(prey.y + backOffset, 0, TOTAL_ROWS - 1);
-              this.spawnFloat(u.x, u.y, 'Ám Sát!', '#f472b6', 0.9);
-              this.spawnEffect('ring', { x: u.x, y: u.y, radius: 0.9, color: '#f472b6', duration: 0.45 });
-            });
+        // Ảnh Sát nhảy hàng sau địch đầu trận (Brief 9 Mục 4 — mặc định cho MỌI Ảnh Sát)
+        // Mốc 4 kích ẩn (Ám Sát): nhảy thẳng tới tướng địch thấp máu nhất (mọi hàng) + đòn đầu +50%
+        const assassins = teamUnits.filter((u) => u.classId === 'anh-sat');
+        if (assassins.length > 0) {
+          const hasTier4 = Boolean(syn.classes['anh-sat'] && syn.classes['anh-sat'].hiddenActive);
+          const jumpDur = 0.4;
+          const reserved = new Set();
+          this.state.units.forEach((other) => {
+            if (other.alive && other.classId !== 'anh-sat') {
+              reserved.add(`${Math.round(other.x)},${Math.round(other.y)}`);
+            }
+          });
+
+          const enemies = this.state.units.filter((o) => o.alive && o.team !== team);
+          assassins.forEach((u) => {
+            if (enemies.length === 0) return;
+            let prey = null;
+            if (hasTier4) {
+              // Mốc 4: nhắm tướng địch thấp máu nhất bất kể hàng nào
+              prey = enemies.slice().sort((a, b) => a.hp - b.hp || Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y))[0];
+            } else {
+              // Mặc định: nhắm tướng địch ở hàng sau cùng phía địch (gần u.x nhất)
+              const isPlayerTeam = team === 'player';
+              prey = enemies.slice().sort((a, b) => {
+                const depthDiff = isPlayerTeam ? a.y - b.y : b.y - a.y;
+                if (Math.abs(depthDiff) > 0.2) return depthDiff;
+                return Math.abs(a.x - u.x) - Math.abs(b.x - u.x);
+              })[0];
+            }
+            if (!prey) return;
+
+            const backRow = team === 'player' ? 0 : TOTAL_ROWS - 1;
+            const prefRow = hasTier4
+              ? clamp(Math.round(prey.y + (prey.team === 'enemy' ? -1 : 1)), 0, TOTAL_ROWS - 1)
+              : backRow;
+
+            let bestSpot = null;
+            let bestScore = Infinity;
+
+            for (let r = 0; r < TOTAL_ROWS; r++) {
+              for (let c = 0; c < TOTAL_COLS; c++) {
+                const key = `${c},${r}`;
+                if (reserved.has(key)) continue;
+                const rowPenalty = r === prefRow ? 0 : 12 + Math.abs(r - prefRow) * 4;
+                const distToPrey = Math.hypot(c - prey.x, r - prey.y);
+                const score = rowPenalty + distToPrey;
+                if (score < bestScore) {
+                  bestScore = score;
+                  bestSpot = { x: c, y: r };
+                }
+              }
+            }
+
+            const tx = bestSpot ? bestSpot.x : clamp(Math.round(prey.x), 0, TOTAL_COLS - 1);
+            const ty = bestSpot ? bestSpot.y : prefRow;
+            reserved.add(`${tx},${ty}`);
+
+            u.jumpStartX = u.x;
+            u.jumpStartY = u.y;
+            u.jumpTargetX = tx;
+            u.jumpTargetY = ty;
+            u.jumpDuration = jumpDur;
+            u.jumpingUntil = jumpDur;
+            u.jumpedTier4 = hasTier4;
+            u.jumpPreyUid = prey.uid;
+
+            this.spawnFloat(u.x, u.y, hasTier4 ? 'Ám Sát!' : 'Nhảy!', '#f472b6', 0.85);
+            if (!this.state.manualStep) {
+              this.spawnEffect('beam', {
+                x: u.x,
+                y: u.y,
+                x2: tx,
+                y2: ty,
+                color: '#f472b6',
+                duration: jumpDur,
+              });
+            }
+          });
         }
       });
     },
@@ -1623,15 +1689,26 @@
         return;
       }
 
-      if (u.range >= 3) {
-        this.spawnEffect('beam', {
+      // Hiệu ứng đạn bay / vệt chém + chớp trúng đòn (chỉ hiển thị, không ảnh hưởng kết quả — Brief 8)
+      if (!this.state.manualStep) {
+        const isRanged = u.range >= 3;
+        const projColor = u.team === 'player' ? '#7dd3fc' : '#fca5a5';
+        this.spawnEffect('projectile', {
           x: u.x,
           y: u.y,
           x2: target.x,
           y2: target.y,
-          color: u.team === 'player' ? '#7dd3fc' : '#fca5a5',
-          duration: 0.18,
+          color: projColor,
+          isRanged,
+          duration: isRanged ? 0.18 : 0.12,
         });
+        this.spawnEffect('hit', {
+          x: target.x,
+          y: target.y,
+          color: projColor,
+          duration: 0.16,
+        });
+        if (CLVT.Sfx) CLVT.Sfx.play('hit');
       }
 
       u.basicAttackCount = (u.basicAttackCount || 0) + 1;
@@ -1781,17 +1858,43 @@
         u.mana = 0;
       }
       u.lastCastAnimAt = now;
+      const uDef = DATA.getUnitById ? DATA.getUnitById(u.unitId) : null;
+      const uCost = u.cost || (uDef ? uDef.cost : 1);
+      const isFourCost = uCost >= 4;
       this.spawnFloat(
         u.x,
         u.y - 0.25,
         isBonusCast ? `${u.skillName} (${Math.round(powerScale * 100)}%)` : u.skillName,
-        '#fde047',
-        1.0
+        isFourCost ? '#fef08a' : '#fde047',
+        isFourCost ? 1.25 : 1.0,
+        'ult-name'
       );
 
       const enemies = this.getEnemies(u);
       const target =
         currentTarget && isTargetable(currentTarget, now) ? currentTarget : this.findNearestEnemy(u);
+
+      // Hiệu ứng chiêu cuối riêng từng tướng (68 loài) + bản 4 vàng hoành tráng (chỉ hiển thị — Brief 10)
+      if (!this.state.manualStep) {
+        const fInfo = DATA.FACTIONS && DATA.FACTIONS[u.faction];
+        this.spawnEffect('ult', {
+          unitId: u.unitId,
+          classId: u.classId,
+          faction: u.faction || 'khoa-hoc',
+          cost: uCost,
+          isFourCost,
+          x: u.x,
+          y: u.y,
+          x2: target ? target.x : u.x,
+          y2: target ? target.y : u.y,
+          color: fInfo ? fInfo.color : '#fde047',
+          duration: isFourCost ? 0.72 : 0.55,
+        });
+        if (isFourCost) {
+          this.state.lastFourCostUltId = effectIdSeq++;
+        }
+        if (CLVT.Sfx) CLVT.Sfx.play('ult');
+      }
 
       switch (u.unitId) {
         // ==================== PHE 1: KHOA HỌC ====================
@@ -1865,15 +1968,13 @@
           break;
         }
         case 'co-cu': {
-          const center = this.findDensestEnemyClusterCenter(u, 2.0);
+          // Chiến Cơ Thiên Dương — Oanh Tạc Tên Lửa (Brief 11 Mục 2.2: 140% công diện rộng, thuần sát thương)
+          const center = this.findDensestEnemyClusterCenter(u, 2.2);
           if (!center) break;
-          this.spawnEffect('aoe', { x: center.x, y: center.y, radius: 2.0, color: '#38bdf8', duration: 0.55 });
+          this.spawnEffect('aoe', { x: center.x, y: center.y, radius: 2.2, color: '#fb923c', duration: 0.6 });
           enemies.forEach((e) => {
-            if (Math.hypot(e.x - center.x, e.y - center.y) <= 2.0) {
-              this.dealDamage(u, e, atk * 1.2, { isSkill: true });
-              if (e.alive && !isCCImmune(e, now)) {
-                e.atkSpeedDebuffs.push({ pct: 0.30 * powerScale, expiresAt: now + 4 });
-              }
+            if (Math.hypot(e.x - center.x, e.y - center.y) <= 2.2) {
+              this.dealDamage(u, e, atk * 1.4, { isSkill: true });
             }
           });
           break;
@@ -2725,6 +2826,23 @@
       for (let i = 0; i < s.units.length; i++) {
         const u = s.units[i];
         if (!u.alive) continue;
+
+        // Cú nhảy mở màn của Ảnh Sát (trong lúc nhảy chưa đánh & chưa bị đánh)
+        if (u.jumpingUntil > 0) {
+          if (now < u.jumpingUntil) {
+            const p = Math.min(1, now / (u.jumpDuration || 0.4));
+            u.x = u.jumpStartX + (u.jumpTargetX - u.jumpStartX) * p;
+            u.y = u.jumpStartY + (u.jumpTargetY - u.jumpStartY) * p;
+            continue;
+          } else {
+            u.x = u.jumpTargetX;
+            u.y = u.jumpTargetY;
+            u.jumpingUntil = 0;
+            if (!this.state.manualStep) {
+              this.spawnEffect('ring', { x: u.x, y: u.y, radius: 0.85, color: '#f472b6', duration: 0.35 });
+            }
+          }
+        }
 
         u.shields = u.shields.filter((sh) => sh.expiresAt > now && sh.amount > 0);
         u.slows = u.slows.filter((x) => x.expiresAt > now);
