@@ -58,17 +58,17 @@
     let atkMult = 1 + factionStatBonus;
 
     if (def.classId === 'thuan-ve') {
-      if (classTier >= 3) hpMult += 0.20;
-      else if (classTier === 2) hpMult += 0.10;
+      if (classTier >= 5) hpMult += 0.35;
+      else if (classTier >= 4) hpMult += 0.20;
     } else if (def.classId === 'hoa-linh') {
-      if (classTier >= 3) hpMult += 0.14;
-      else if (classTier === 2) hpMult += 0.07;
+      if (classTier >= 5) hpMult += 0.24;
+      else if (classTier >= 4) hpMult += 0.14;
     } else if (def.classId === 'dau-tuong') {
-      if (classTier >= 3) atkMult += 0.16;
-      else if (classTier === 2) atkMult += 0.08;
+      if (classTier >= 5) atkMult += 0.28;
+      else if (classTier >= 4) atkMult += 0.16;
     } else if (def.classId === 'than-xa') {
-      if (classTier >= 3) atkMult += 0.14;
-      else if (classTier === 2) atkMult += 0.07;
+      if (classTier >= 5) atkMult += 0.24;
+      else if (classTier >= 4) atkMult += 0.14;
     }
 
     // Nội tại Hải Vương Thương Hải: mỗi vòng trôi qua +2% công (cộng dồn tới hết ván)
@@ -354,9 +354,9 @@
     for (let i = 0; i < u.atkSpeedBuffs.length; i++) {
       if (u.atkSpeedBuffs[i].expiresAt > now) buffSum += u.atkSpeedBuffs[i].pct;
     }
-    // Kích ẩn Nghề Đấu Tướng (Cuồng Chiến): dưới 50% máu -> +25% tốc đánh
+    // Kích ẩn Nghề Đấu Tướng (Cuồng Chiến - Fix 4 Mục 3): dưới 50% máu -> +35% tốc đánh
     if (u.classId === 'dau-tuong' && u.classHidden && u.hp <= u.maxHp * 0.5) {
-      buffSum += 0.25;
+      buffSum += 0.35;
     }
     // Kích ẩn Phe Rồng (Long Huyết Cuồng Nộ - Fix 3 Mục 9): mỗi 10% HP mất +6% tốc đánh
     if (u.faction === 'rong' && u.factionHidden && u.maxHp > 0) {
@@ -441,8 +441,8 @@
 
   function getCurseMultiplier(source) {
     if (!source || source.classId !== 'chu-su') return 1;
-    if (source.classTier >= 3) return 1.25;
-    if (source.classTier === 2) return 1.12;
+    if (source.classTier >= 5) return 1.40;
+    if (source.classTier >= 4) return 1.25;
     return 1;
   }
 
@@ -455,8 +455,8 @@
 
   function getCCDurationMultiplier(source) {
     if (!source || source.classId !== 'phong-an') return 1;
-    if (source.classTier >= 3) return 1.25;
-    if (source.classTier === 2) return 1.12;
+    if (source.classTier >= 5) return 1.40;
+    if (source.classTier >= 4) return 1.25;
     return 1;
   }
 
@@ -858,8 +858,8 @@
 
       let healAmt = rawAmount;
       if (healer && healer.classId === 'ho-phap') {
-        if (healer.classTier >= 3) healAmt *= 1.25;
-        else if (healer.classTier === 2) healAmt *= 1.12;
+        if (healer.classTier >= 5) healAmt *= 1.40;
+        else if (healer.classTier >= 4) healAmt *= 1.25;
         if (healer.classHidden && target.hp < target.maxHp * 0.30) {
           healAmt *= 2;
           this.spawnFloat(target.x, target.y - 0.2, 'Phúc Lành x2!', '#4ade80', 0.85);
@@ -996,7 +996,7 @@
 
     spreadCCIfPhongAnHidden(source, primaryTarget, type, baseDurationSec) {
       if (!source || source.classId !== 'phong-an' || !source.classHidden) return;
-      if (Math.random() >= 0.30) return;
+      if (Math.random() >= 0.35) return;
 
       const neighbors = this.getEnemies(source).filter(
         (e) => e.uid !== primaryTarget.uid && dist(primaryTarget, e) <= 2.2
@@ -1136,13 +1136,13 @@
         return true;
       }
 
-      // 3. Kích ẩn Nghề Thuẫn Vệ: Bất Tử Thành (giữ 1 máu + khiên 30% HP)
+      // 3. Kích ẩn Nghề Thuẫn Vệ: Bất Tử Thành (giữ 1 máu + khiên 40% HP - Fix 4 Mục 3)
       if (target.classId === 'thuan-ve' && target.classHidden && !flags.guardianImmortalUsed) {
         flags.guardianImmortalUsed = true;
         target.hasRevived = true;
         target.hp = 1;
         target.alive = true;
-        this.addShield(target, target.maxHp * 0.30, 5);
+        this.addShield(target, target.maxHp * 0.40, 5);
         this.spawnFloat(target.x, target.y, 'Bất Tử Thành!', '#e2e8f0', 1.2);
         this.spawnEffect('ring', { x: target.x, y: target.y, radius: 1.3, color: '#e2e8f0', duration: 0.65 });
         return true;
@@ -1230,8 +1230,8 @@
       let scaledRaw = rawDamage;
       if (opts.isSkill && attacker) {
         if (attacker.classId === 'thuat-si') {
-          if (attacker.classTier >= 3) scaledRaw *= 1.20;
-          else if (attacker.classTier === 2) scaledRaw *= 1.10;
+          if (attacker.classTier >= 5) scaledRaw *= 1.35;
+          else if (attacker.classTier >= 4) scaledRaw *= 1.20;
         }
         if (attacker.itemUltDmgPct > 0) {
           scaledRaw *= 1 + attacker.itemUltDmgPct;
@@ -1538,42 +1538,42 @@
         u.transformed = true;
         u.range = 4;
         u.atkBonusRatio += 0.30;
-        if (u.classHidden) u.lifestealRatio += 0.10;
+        if (u.classHidden) u.lifestealRatio += 0.15;
         this.spawnFloat(u.x, u.y, 'Pháo kích (+30% công)!', '#38bdf8', 1.1);
         this.spawnEffect('ring', { x: u.x, y: u.y, radius: 1.2, color: '#38bdf8', duration: 0.6 });
       } else if (u.unitId === 'ho-ly-huyen-tinh' && !u.transformed) {
         u.transformed = true;
         u.atkBonusRatio += 0.30;
         u.onHitPoisonDuration = 3;
-        if (u.classHidden) u.lifestealRatio += 0.10;
+        if (u.classHidden) u.lifestealRatio += 0.15;
         this.spawnFloat(u.x, u.y, 'Hoá dạng thật!', '#c084fc', 1.1);
         this.spawnEffect('ring', { x: u.x, y: u.y, radius: 1.2, color: '#c084fc', duration: 0.6 });
       } else if (u.unitId === 'ran-chua-sa-mac' && !u.molted) {
         u.molted = true;
         this.healUnit(u, u.maxHp * 0.20);
         u.atkSpeedBonusRatio += 0.30;
-        if (u.classHidden) u.lifestealRatio += 0.10;
+        if (u.classHidden) u.lifestealRatio += 0.15;
         this.spawnFloat(u.x, u.y, 'Lột xác (+30% tốc)!', '#fbbf24', 1.1);
         this.spawnEffect('ring', { x: u.x, y: u.y, radius: 1.2, color: '#fbbf24', duration: 0.6 });
       } else if (u.unitId === 'hon-long-hoang' && !u.transformed) {
         // Hỗn Long Hoàng: dưới 50% HP vào dạng cuồng hỗn mang +20% tốc đánh
         u.transformed = true;
         u.atkSpeedBonusRatio += 0.20;
-        if (u.classHidden) u.lifestealRatio += 0.10;
+        if (u.classHidden) u.lifestealRatio += 0.15;
         this.spawnFloat(u.x, u.y, 'Cuồng Hỗn Mang (+20% tốc)!', '#f97316', 1.1);
         this.spawnEffect('ring', { x: u.x, y: u.y, radius: 1.2, color: '#f97316', duration: 0.6 });
       } else if (u.unitId === 'golem-han-tinh' && !u.reformed) {
         // Golem Hàn Tinh Tái Hợp: dưới 50% HP hồi 25% HP, 1 lần/trận (HỒI MÁU, không tính hồi sinh)
         u.reformed = true;
         this.healUnit(u, u.maxHp * 0.25);
-        if (u.classHidden) u.lifestealRatio += 0.10;
+        if (u.classHidden) u.lifestealRatio += 0.15;
         this.spawnFloat(u.x, u.y, 'Tái Hợp (+25% HP)!', '#93c5fd', 1.1);
         this.spawnEffect('ring', { x: u.x, y: u.y, radius: 1.2, color: '#93c5fd', duration: 0.6 });
       } else if (u.unitId === 'chua-te-hon-mang' && !u.transformed) {
         // Chúa Tể Hỗn Mang: dưới 50% HP hoá dạng quỷ lớn: +35% công, hút máu 25%
         u.transformed = true;
         u.atkBonusRatio += 0.35;
-        u.lifestealRatio += 0.25 + (u.classHidden ? 0.10 : 0);
+        u.lifestealRatio += 0.25 + (u.classHidden ? 0.15 : 0);
         this.spawnFloat(u.x, u.y, 'Quỷ Lớn (+35% công)!', '#f43f5e', 1.1);
         this.spawnEffect('ring', { x: u.x, y: u.y, radius: 1.3, color: '#f43f5e', duration: 0.6 });
       }
@@ -1765,9 +1765,9 @@
       if (!u.firstAttackDone) {
         u.firstAttackDone = true;
         if (u.classId === 'anh-sat') {
-          if (u.classHidden) atk *= 1.50;
-          else if (u.classTier >= 3) atk *= 1.20;
-          else if (u.classTier === 2) atk *= 1.10;
+          if (u.classHidden) atk *= 1.70;
+          else if (u.classTier >= 5) atk *= 1.35;
+          else if (u.classTier >= 4) atk *= 1.20;
         }
       }
 
@@ -1835,18 +1835,18 @@
           if (proj > 0 && proj <= 2.6) {
             const perp = Math.abs(ex * uy - ey * ux);
             if (perp <= 0.75) {
-              this.dealDamage(u, e, atk * 0.60, { isBasic: true });
+              this.dealDamage(u, e, atk * 0.75, { isBasic: true });
             }
           }
         });
       }
 
-      // Kích ẩn Nghề Cơ Tượng (Pháo Đài): đòn bắn của tháp pháo lan 30% sát thương
+      // Kích ẩn Nghề Cơ Tượng (Pháo Đài - Fix 4 Mục 3): đòn bắn của tháp pháo lan 40% sát thương
       if (u.isTurret && u.classHidden) {
         this.getEnemies(u).forEach((e) => {
           if (e.uid === target.uid) return;
           if (dist(target, e) <= 1.6) {
-            this.dealDamage(u, e, atk * 0.30, { isBasic: true, noManaOnHit: true });
+            this.dealDamage(u, e, atk * 0.40, { isBasic: true, noManaOnHit: true });
           }
         });
       }
@@ -2741,7 +2741,7 @@
           });
         }
 
-        if (u.classId === 'thuat-si' && u.classHidden && Math.random() < 0.25) {
+        if (u.classId === 'thuat-si' && u.classHidden && Math.random() < 0.30) {
           this.state.pendingActions.push({
             triggerAt: now + 0.45,
             fn: () => {
@@ -3190,8 +3190,8 @@
       const hidden = Boolean(cSyn && cSyn.hiddenActive);
 
       let statMult = 1;
-      if (tier >= 3) statMult = 1.30;
-      else if (tier === 2) statMult = 1.15;
+      if (tier >= 5) statMult = 1.45;
+      else if (tier >= 4) statMult = 1.30;
 
       const base = CONFIG.TURRET_BASE_STATS;
       const maxHp = Math.round(base.hp * statMult);

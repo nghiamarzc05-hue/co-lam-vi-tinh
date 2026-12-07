@@ -17,13 +17,13 @@
       id: 'thuan-ve',
       name: 'Thuẫn Vệ',
       short: 'TV',
-      stats: { hp: 850, atk: 55, armor: 45, atkSpeed: 0.6, range: 1, manaMax: 100 },
+      stats: { hp: 1700, atk: 110, armor: 45, atkSpeed: 0.6, range: 1, manaMax: 100 },
       synergy: {
-        2: { label: '+10% máu', value: 0.10 },
-        3: { label: '+20% máu', value: 0.20 },
-        4: {
+        4: { label: '+20% máu', value: 0.20 },
+        5: { label: '+35% máu', value: 0.35 },
+        6: {
           hiddenName: 'Bất Tử Thành',
-          label: 'Thuẫn Vệ đầu tiên sắp chết giữ 1 máu + khiên 30% HP (1 lần/trận)',
+          label: 'Thuẫn Vệ đầu tiên sắp chết giữ 1 máu + khiên 40% HP (1 lần/trận)',
         },
       },
     },
@@ -31,13 +31,13 @@
       id: 'dau-tuong',
       name: 'Đấu Tướng',
       short: 'ĐT',
-      stats: { hp: 650, atk: 85, armor: 25, atkSpeed: 0.8, range: 1, manaMax: 80 },
+      stats: { hp: 1300, atk: 170, armor: 25, atkSpeed: 0.8, range: 1, manaMax: 80 },
       synergy: {
-        2: { label: '+8% công', value: 0.08 },
-        3: { label: '+16% công', value: 0.16 },
-        4: {
+        4: { label: '+16% công', value: 0.16 },
+        5: { label: '+28% công', value: 0.28 },
+        6: {
           hiddenName: 'Cuồng Chiến',
-          label: 'Dưới 50% máu → +25% tốc đánh',
+          label: 'Dưới 50% máu → +35% tốc đánh',
         },
       },
     },
@@ -45,13 +45,13 @@
       id: 'than-xa',
       name: 'Thần Xạ',
       short: 'TX',
-      stats: { hp: 420, atk: 85, armor: 10, atkSpeed: 0.85, range: 4, manaMax: 90 },
+      stats: { hp: 840, atk: 170, armor: 10, atkSpeed: 0.85, range: 4, manaMax: 90 },
       synergy: {
-        2: { label: '+7% công', value: 0.07 },
-        3: { label: '+14% công', value: 0.14 },
-        4: {
+        4: { label: '+14% công', value: 0.14 },
+        5: { label: '+24% công', value: 0.24 },
+        6: {
           hiddenName: 'Xuyên Tâm',
-          label: 'Đòn đánh xuyên mục tiêu, trúng địch phía sau 60% sát thương',
+          label: 'Đòn đánh xuyên mục tiêu, trúng địch phía sau 75% sát thương',
         },
       },
     },
@@ -59,13 +59,13 @@
       id: 'anh-sat',
       name: 'Ảnh Sát',
       short: 'AS',
-      stats: { hp: 480, atk: 95, armor: 15, atkSpeed: 0.9, range: 1, manaMax: 70 },
+      stats: { hp: 960, atk: 190, armor: 15, atkSpeed: 0.9, range: 1, manaMax: 70 },
       synergy: {
-        2: { label: '+10% ST đòn đầu', value: 0.10 },
-        3: { label: '+20% ST đòn đầu', value: 0.20 },
-        4: {
+        4: { label: '+20% ST đòn đầu', value: 0.20 },
+        5: { label: '+35% ST đòn đầu', value: 0.35 },
+        6: {
           hiddenName: 'Ám Sát',
-          label: 'Mở trận nhảy thẳng tới địch thấp máu nhất (mọi hàng), đòn đầu +50% sát thương',
+          label: 'Mở trận nhảy thẳng tới địch thấp máu nhất (mọi hàng), đòn đầu +70% sát thương',
         },
       },
     },
@@ -73,13 +73,13 @@
       id: 'thuat-si',
       name: 'Thuật Sĩ',
       short: 'TS',
-      stats: { hp: 450, atk: 60, armor: 10, atkSpeed: 0.7, range: 3, manaMax: 60 },
+      stats: { hp: 900, atk: 120, armor: 10, atkSpeed: 0.7, range: 3, manaMax: 60 },
       synergy: {
-        2: { label: 'Chiêu cuối +10% ST', value: 0.10 },
-        3: { label: 'Chiêu cuối +20% ST', value: 0.20 },
-        4: {
+        4: { label: 'Chiêu cuối +20% ST', value: 0.20 },
+        5: { label: 'Chiêu cuối +35% ST', value: 0.35 },
+        6: {
           hiddenName: 'Song Chú',
-          label: 'Tung chiêu có 25% tỉ lệ tung thêm lần nữa ở 50% sức mạnh',
+          label: 'Tung chiêu có 30% tỉ lệ tung thêm lần nữa ở 50% sức mạnh',
         },
       },
     },
@@ -87,11 +87,11 @@
       id: 'ho-phap',
       name: 'Hộ Pháp',
       short: 'HP',
-      stats: { hp: 520, atk: 45, armor: 15, atkSpeed: 0.7, range: 3, manaMax: 100 },
+      stats: { hp: 1040, atk: 90, armor: 15, atkSpeed: 0.7, range: 3, manaMax: 100 },
       synergy: {
-        2: { label: 'Hồi máu +12%', value: 0.12 },
-        3: { label: 'Hồi máu +25%', value: 0.25 },
-        4: {
+        4: { label: 'Hồi máu +25%', value: 0.25 },
+        5: { label: 'Hồi máu +40%', value: 0.40 },
+        6: {
           hiddenName: 'Phúc Lành',
           label: 'Hồi máu cho đồng đội dưới 30% máu thì lượng hồi gấp đôi',
         },
@@ -101,13 +101,13 @@
       id: 'hoa-linh',
       name: 'Hoá Linh',
       short: 'HL',
-      stats: { hp: 620, atk: 80, armor: 20, atkSpeed: 0.8, range: 1, manaMax: 80 },
+      stats: { hp: 1240, atk: 160, armor: 20, atkSpeed: 0.8, range: 1, manaMax: 80 },
       synergy: {
-        2: { label: '+7% máu', value: 0.07 },
-        3: { label: '+14% máu', value: 0.14 },
-        4: {
+        4: { label: '+14% máu', value: 0.14 },
+        5: { label: '+24% máu', value: 0.24 },
+        6: {
           hiddenName: 'Cuồng Hóa',
-          label: 'Biến hình sớm từ 60% máu, sau biến hình +10% hút máu',
+          label: 'Biến hình sớm từ 60% máu, sau biến hình +15% hút máu',
         },
       },
     },
@@ -115,11 +115,11 @@
       id: 'chu-su',
       name: 'Chú Sư',
       short: 'CS',
-      stats: { hp: 470, atk: 60, armor: 10, atkSpeed: 0.75, range: 3, manaMax: 70 },
+      stats: { hp: 940, atk: 120, armor: 10, atkSpeed: 0.75, range: 3, manaMax: 70 },
       synergy: {
-        2: { label: 'Hiệu ứng nguyền +12%', value: 0.12 },
-        3: { label: 'Hiệu ứng nguyền +25%', value: 0.25 },
-        4: {
+        4: { label: 'Hiệu ứng nguyền +25%', value: 0.25 },
+        5: { label: 'Hiệu ứng nguyền +40%', value: 0.40 },
+        6: {
           hiddenName: 'Nguyền Vĩnh Cửu',
           label: 'Debuff không tự hết, chỉ mất khi mục tiêu chết hoặc bị giải',
         },
@@ -129,13 +129,13 @@
       id: 'phong-an',
       name: 'Phong Ấn',
       short: 'PA',
-      stats: { hp: 500, atk: 55, armor: 15, atkSpeed: 0.7, range: 3, manaMax: 90 },
+      stats: { hp: 1000, atk: 110, armor: 15, atkSpeed: 0.7, range: 3, manaMax: 90 },
       synergy: {
-        2: { label: 'Khống chế lâu hơn +12%', value: 0.12 },
-        3: { label: 'Khống chế lâu hơn +25%', value: 0.25 },
-        4: {
+        4: { label: 'Khống chế lâu hơn +25%', value: 0.25 },
+        5: { label: 'Khống chế lâu hơn +40%', value: 0.40 },
+        6: {
           hiddenName: 'Phong Ấn Kép',
-          label: 'Khống chế có 30% tỉ lệ lan sang 1 địch bên cạnh (50% thời lượng)',
+          label: 'Khống chế có 35% tỉ lệ lan sang 1 địch bên cạnh (50% thời lượng)',
         },
       },
     },
@@ -143,13 +143,13 @@
       id: 'co-tuong',
       name: 'Cơ Tượng',
       short: 'CT',
-      stats: { hp: 460, atk: 50, armor: 10, atkSpeed: 0.75, range: 3, manaMax: 100 },
+      stats: { hp: 920, atk: 100, armor: 10, atkSpeed: 0.75, range: 3, manaMax: 100 },
       synergy: {
-        2: { label: 'Tháp pháo +15% máu/công', value: 0.15 },
-        3: { label: 'Tháp pháo +30% máu/công', value: 0.30 },
-        4: {
+        4: { label: 'Tháp pháo +30% máu/công', value: 0.30 },
+        5: { label: 'Tháp pháo +45% máu/công', value: 0.45 },
+        6: {
           hiddenName: 'Pháo Đài',
-          label: 'Tháp pháo +1 tầm đánh, đòn bắn lan 30% sang địch bên cạnh',
+          label: 'Tháp pháo +1 tầm đánh, đòn bắn lan 40% sang địch bên cạnh',
         },
       },
     },

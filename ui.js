@@ -865,7 +865,7 @@
 
     if (factions.length === 0 && classes.length === 0) {
       els.synergyDetailBody.innerHTML =
-        '<div class="syn-detail-empty">Chưa có tướng nào trên bàn cờ. Đặt tướng lên sân để xem chi tiết mốc kích hoạt Phe (8 loài: 3·5·8 | 5 loài: 3·4·5) và Nghề (2·3·4).</div>';
+        '<div class="syn-detail-empty">Chưa có tướng nào trên bàn cờ. Đặt tướng lên sân để xem chi tiết mốc kích hoạt Phe (8 loài: 3·5·8 | 5 loài: 3·4·5) và Nghề (4·5·6).</div>';
       return;
     }
 
@@ -926,21 +926,21 @@
     }
 
     if (classes.length > 0) {
-      html += '<div class="syn-detail-group-title">NGHỀ — mốc 2 · 3 · 4</div>';
+      html += '<div class="syn-detail-group-title">NGHỀ — mốc 4 · 5 · 6</div>';
+      const cThs = CONFIG.CLASS_SYNERGY_THRESHOLDS || [4, 5, 6];
       classes.forEach((c) => {
         const cDef = DATA.getClassById(c.id);
-        const s2 = cDef && cDef.synergy && cDef.synergy[2] ? cDef.synergy[2].label : '+hiệu ứng mốc 2';
-        const s3 = cDef && cDef.synergy && cDef.synergy[3] ? cDef.synergy[3].label : '+hiệu ứng mốc 3';
-        const s4 = cDef && cDef.synergy && cDef.synergy[4] ? cDef.synergy[4] : null;
-        const hidName = (s4 && s4.hiddenName) || c.hiddenName || '';
-        const hidDesc = (s4 && s4.label) || c.hiddenDesc || '';
+        const s0 = cDef && cDef.synergy && cDef.synergy[cThs[0]] ? cDef.synergy[cThs[0]].label : '+hiệu ứng mốc 4';
+        const s1 = cDef && cDef.synergy && cDef.synergy[cThs[1]] ? cDef.synergy[cThs[1]].label : '+hiệu ứng mốc 5';
+        const s2 = cDef && cDef.synergy && cDef.synergy[cThs[2]] ? cDef.synergy[cThs[2]] : null;
+        const hidName = (s2 && s2.hiddenName) || c.hiddenName || '';
+        const hidDesc = (s2 && s2.label) || c.hiddenDesc || '';
 
-        const tierLine = (req, text) => {
+        const tierLine = (idx, text) => {
+          const req = cThs[idx];
+          const nextReq = cThs[idx + 1] || Infinity;
           const active = c.count >= req;
-          const isCurrent =
-            (req === 2 && c.count >= 2 && c.count < 3) ||
-            (req === 3 && c.count >= 3 && c.count < 4) ||
-            (req === 4 && c.count >= 4);
+          const isCurrent = c.count >= req && c.count < nextReq;
           return `<div class="syn-tier-line ${active ? 'is-on' : ''}">
             ${active ? '<span class="syn-check">✓</span>' : '<span class="syn-bullet">○</span>'}
             <span class="${isCurrent ? 'syn-tier-active-lbl' : ''}">Mốc ${req}${isCurrent ? ' — ĐANG BẬT' : ''}:</span> ${text}
@@ -952,14 +952,14 @@
             <div class="syn-detail-name-row">
               <span class="syn-dot" style="background:#B26BFF;box-shadow:0 0 8px #B26BFF"></span>
               <b class="syn-detail-name">${c.name}</b>
-              <span class="syn-detail-count">Đang có ${c.count} tướng</span>
+              <span class="syn-detail-count">Đang có ${c.count}/${cThs[2]} tướng</span>
             </div>
-            ${renderSegs(c.count, [2, 3, 4])}
+            ${renderSegs(c.count, cThs)}
           </div>
           <div class="syn-detail-tiers">
-            ${tierLine(2, s2)}
-            ${tierLine(3, s3)}
-            ${tierLine(4, `<span class="syn-hidden-tag">KÍCH ẨN "${hidName}"</span> — ${hidDesc}`)}
+            ${tierLine(0, s0)}
+            ${tierLine(1, s1)}
+            ${tierLine(2, `<span class="syn-hidden-tag">KÍCH ẨN "${hidName}"</span> — ${hidDesc}`)}
           </div>
         </div>`;
       });
@@ -2623,7 +2623,8 @@
       chip.className = 'syn-chip';
       if (c.hiddenActive) chip.classList.add('is-hidden-unlocked');
       else if (c.tier > 0) chip.classList.add('is-active');
-      chip.innerHTML = `<span class="syn-chip-dot" style="background:#B26BFF"></span><span class="syn-chip-name">${c.name}</span><span class="syn-chip-num">${c.count}/4</span>`;
+      const maxCap = c.maxTier || 6;
+      chip.innerHTML = `<span class="syn-chip-dot" style="background:#B26BFF"></span><span class="syn-chip-name">${c.name}</span><span class="syn-chip-num">${c.count}/${maxCap}</span>`;
       els.synergyList.appendChild(chip);
     });
 

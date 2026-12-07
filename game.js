@@ -2148,16 +2148,26 @@
         const count = classCounts[cId];
         const cDef = DATA.getClassById(cId);
         if (!cDef) return;
-        const tier = count >= 4 ? 4 : count >= 3 ? 3 : count >= 2 ? 2 : 0;
-        const hiddenActive = count >= 4;
+        const cThs = CONFIG.CLASS_SYNERGY_THRESHOLDS || [4, 5, 6];
+        let tier = 0;
+        for (let i = cThs.length - 1; i >= 0; i--) {
+          if (count >= cThs[i]) {
+            tier = cThs[i];
+            break;
+          }
+        }
+        const maxTier = cThs[cThs.length - 1];
+        const hiddenActive = count >= maxTier;
         const entry = {
           id: cId,
           name: cDef.name,
+          thresholds: cThs,
+          maxTier,
           count,
           tier,
           hiddenActive,
-          hiddenName: cDef.synergy[4] ? cDef.synergy[4].hiddenName : '',
-          hiddenDesc: cDef.synergy[4] ? cDef.synergy[4].label : '',
+          hiddenName: cDef.synergy[maxTier] ? cDef.synergy[maxTier].hiddenName : '',
+          hiddenDesc: cDef.synergy[maxTier] ? cDef.synergy[maxTier].label : '',
         };
         classes[cId] = entry;
         classList.push(entry);

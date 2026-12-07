@@ -127,8 +127,9 @@
       5: 0.30, // + mở kích ẩn phe ở mốc 5
     },
 
-    // --- Synergy Nghề (mốc 2-3-4) ---
-    CLASS_SYNERGY_THRESHOLDS: [2, 3, 4],
+    // --- Synergy Nghề (Fix 4 Mục 3: mốc 4-5-6) ---
+    CLASS_SYNERGY_THRESHOLDS: [4, 5, 6],
+    UNIT_BASE_STAT_MULTIPLIER: 2.0, // Fix 4 Mục 1: HP & Công gốc toàn bộ tướng đã ×2 trong data.js
 
     // --- Trụ súng Cơ Tượng (khai báo sẵn) ---
     TURRET_BASE_STATS: {
