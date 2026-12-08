@@ -2972,8 +2972,9 @@
         }
 
         const d = dist(u, target);
-        // Nếu bản thân hoặc mục tiêu chiếm ô 2x2 (Cổ Thần Lam Vi), cộng thêm 0.55 ô tầm chạm thân
-        const sizeBonus = (u.sizeCells > 1 || target.sizeCells > 1) ? 0.55 : 0;
+        // Boss chiếm 3x3 (hoặc 2x2) cộng thêm tầm chạm thân để tướng cận chiến đánh được từ viền ngoài
+        const maxSize = Math.max(u.sizeCells || 1, target.sizeCells || 1);
+        const sizeBonus = maxSize >= 3 ? 1.05 : maxSize === 2 ? 0.55 : 0;
         const effRange = getEffectiveRange(u) + sizeBonus;
 
         if (d <= effRange) {
@@ -3082,9 +3083,9 @@
 
     createPveMonsterUnit(monsterDef, x = null, y = null, customUid = null) {
       const sizeCells = monsterDef.sizeCells || 1;
-      // Quái 1x1 đặt tại (4, 2); Cổ Thần 2x2 đặt tại tâm khối 2x2 (3.5, 1.5) (ô col 3..4, row 1..2)
-      const posX = x != null ? x : sizeCells === 2 ? 3.5 : 4;
-      const posY = y != null ? y : sizeCells === 2 ? 1.5 : 2;
+      // Quái 1x1 đặt tại (4, 2); Boss 3x3 đặt tại tâm khối 3x3 (4, 1) (col 3..5, row 0..2); 2x2 tại (3.5, 1.5)
+      const posX = x != null ? x : sizeCells === 3 ? 4 : sizeCells === 2 ? 3.5 : 4;
+      const posY = y != null ? y : sizeCells === 3 ? 1 : sizeCells === 2 ? 1.5 : 2;
       const lifestealRatio =
         monsterDef.special && monsterDef.special.type === 'chaos-demon'
           ? monsterDef.special.lifestealRatio || 0.2

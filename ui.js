@@ -572,11 +572,18 @@
 
   function createPveMonsterTokenEl(def, opts = {}) {
     const isBoss = Boolean(def && def.isBoss);
-    const is2x2 = Boolean((def && def.sizeCells === 2) || opts.sizeCells === 2);
+    const sizeCells = opts.sizeCells || (def && def.sizeCells) || 1;
+    const sizeCls =
+      !opts.isCombat && sizeCells === 3
+        ? ' pve-token-3x3'
+        : !opts.isCombat && sizeCells === 2
+        ? ' pve-token-2x2'
+        : '';
+    const sizeTag = sizeCells > 1 ? ` (${sizeCells}×${sizeCells})` : '';
     const tok = document.createElement('div');
-    tok.className = `${opts.isCombat ? 'combat-token ' : ''}pve-token${isBoss ? ' is-boss' : ''}${is2x2 && !opts.isCombat ? ' pve-token-2x2' : ''}`;
+    tok.className = `${opts.isCombat ? 'combat-token ' : ''}pve-token${isBoss ? ' is-boss' : ''}${sizeCls}`;
     if (def && def.desc) {
-      tok.title = `${def.name}${is2x2 ? ' (2×2)' : ''} — ${def.desc}`;
+      tok.title = `${def.name}${sizeTag} — ${def.desc}`;
     }
 
     const img = document.createElement('img');
@@ -590,7 +597,7 @@
 
     const lbl = document.createElement('span');
     lbl.className = 'pve-name-pill';
-    lbl.textContent = `${def ? def.name : 'Quái'}${is2x2 && !opts.isCombat ? ' (2×2)' : ''}`;
+    lbl.textContent = `${def ? def.name : 'Quái'}${!opts.isCombat ? sizeTag : ''}`;
     tok.appendChild(lbl);
 
     return tok;
@@ -1351,7 +1358,12 @@
         const enemyCell = document.createElement('div');
         enemyCell.className = 'board-cell';
         if (!isScouting && isPve && monster) {
-          if (monster.sizeCells === 2 && (r === 1 || r === 2) && (c === 3 || c === 4)) {
+          if (monster.sizeCells === 3 && r >= 0 && r <= 2 && c >= 3 && c <= 5) {
+            enemyCell.classList.add('is-boss-3x3-cell');
+            if (r === 0 && c === 3) {
+              enemyCell.appendChild(createPveMonsterTokenEl(monster, { sizeCells: 3 }));
+            }
+          } else if (monster.sizeCells === 2 && (r === 1 || r === 2) && (c === 3 || c === 4)) {
             enemyCell.classList.add('is-boss-2x2-cell');
             if (r === 1 && c === 3) {
               enemyCell.appendChild(createPveMonsterTokenEl(monster, { sizeCells: 2 }));
@@ -1911,7 +1923,8 @@
   // =========================================================================
   function createCombatUnitDom(u) {
     const wrap = document.createElement('div');
-    wrap.className = `combat-unit team-${u.team}${u.sizeCells === 2 ? ' is-size-2x2' : ''}`;
+    const sizeCls = u.sizeCells >= 3 ? ' is-size-3x3' : u.sizeCells === 2 ? ' is-size-2x2' : '';
+    wrap.className = `combat-unit team-${u.team}${sizeCls}`;
 
     const bars = document.createElement('div');
     bars.className = 'combat-bars';
@@ -2113,7 +2126,7 @@
       const leftPct = ((u.x + 0.5) / CONFIG.BOARD_COLS) * 100;
       const topPct = ((u.y + 0.5) / (CONFIG.BOARD_ROWS_PER_SIDE * 2)) * 100;
       const scale =
-        u.sizeCells === 2
+        u.sizeCells >= 2
           ? 1.0
           : u.isPveMonster
           ? u.isBoss
@@ -3535,7 +3548,12 @@
           const cell = document.createElement('div');
           cell.className = 'board-cell';
           if (isBossMode && bossDef) {
-            if (bossDef.sizeCells === 2 && (r === 1 || r === 2) && (c === 3 || c === 4)) {
+            if (bossDef.sizeCells === 3 && r >= 0 && r <= 2 && c >= 3 && c <= 5) {
+              cell.classList.add('is-boss-3x3-cell');
+              if (r === 0 && c === 3) {
+                cell.appendChild(createPveMonsterTokenEl(bossDef, { sizeCells: 3 }));
+              }
+            } else if (bossDef.sizeCells === 2 && (r === 1 || r === 2) && (c === 3 || c === 4)) {
               cell.classList.add('is-boss-2x2-cell');
               if (r === 1 && c === 3) {
                 cell.appendChild(createPveMonsterTokenEl(bossDef, { sizeCells: 2 }));

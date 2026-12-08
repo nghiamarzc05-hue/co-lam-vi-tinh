@@ -839,49 +839,65 @@ html, body {
   flex-shrink: 0;
   position: relative;
   z-index: 2;
+  border: 1.5px solid rgba(155, 228, 255, 0.58);
+  box-shadow: 0 0 18px rgba(0, 0, 0, 0.45);
+}
+.board-enemy {
+  border-color: rgba(206, 168, 255, 0.58);
 }
 
 .board-cell {
   width: var(--cell-size);
   height: var(--cell-size);
   position: relative;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(9, 16, 36, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  background: rgba(9, 16, 36, 0.34);
+  box-shadow: inset 0 0 0 1px rgba(4, 10, 24, 0.38);
   display: flex;
   align-items: center;
   justify-content: center;
   transition: background 0.12s, border-color 0.12s, box-shadow 0.12s;
 }
 
+/* Bàn cờ caro xen kẽ rõ ô (9 cột lẻ nên nth-child even tự động tạo ô bàn cờ chuẩn) */
 .board-enemy .board-cell {
-  border-color: rgba(196, 155, 255, 0.22);
+  border-color: rgba(214, 178, 255, 0.52);
+  background: rgba(18, 10, 44, 0.34);
+}
+.board-enemy .board-cell:nth-child(even) {
+  background: rgba(54, 28, 108, 0.48);
 }
 .board-player .board-cell {
-  border-color: rgba(120, 230, 255, 0.24);
+  border-color: rgba(132, 236, 255, 0.56);
+  background: rgba(6, 26, 40, 0.34);
   cursor: pointer;
 }
+.board-player .board-cell:nth-child(even) {
+  background: rgba(14, 62, 82, 0.48);
+}
 .board-player .board-cell:hover {
-  background: rgba(53, 196, 255, 0.16);
-  border-color: rgba(120, 230, 255, 0.55);
+  background: rgba(53, 196, 255, 0.28);
+  border-color: rgba(160, 244, 255, 0.88);
+  box-shadow: inset 0 0 10px rgba(53, 196, 255, 0.45);
 }
 .board-player .board-cell.can-place,
 .board-player .board-cell.drop-valid {
-  background: rgba(53, 196, 255, 0.18);
-  border-color: rgba(53, 196, 255, 0.65);
+  background: rgba(53, 196, 255, 0.28);
+  border-color: rgba(88, 224, 255, 0.85);
 }
 .board-player .board-cell.drop-hover {
-  background: rgba(255, 201, 60, 0.28);
+  background: rgba(255, 201, 60, 0.34);
   border-color: var(--gold);
-  box-shadow: inset 0 0 12px rgba(255, 201, 60, 0.6);
+  box-shadow: inset 0 0 12px rgba(255, 201, 60, 0.65);
 }
 .board-player .board-cell.is-selected,
 .prac-board .board-cell.is-selected {
-  background: rgba(53, 196, 255, 0.28);
+  background: rgba(53, 196, 255, 0.34);
   border: 2px solid var(--cyan);
-  box-shadow: inset 0 0 12px rgba(53, 196, 255, 0.7), 0 0 10px rgba(53, 196, 255, 0.55);
+  box-shadow: inset 0 0 12px rgba(53, 196, 255, 0.75), 0 0 10px rgba(53, 196, 255, 0.6);
 }
 
-.board-stage.in-battle .board-grid { opacity: 0.28; pointer-events: none; }
+.board-stage.in-battle .board-grid { opacity: 0.55; pointer-events: none; }
 
 /* Unit Token trên bàn cờ — KHÔNG nền màu phẳng random, sprite to rõ */
 .unit-token {
@@ -964,6 +980,15 @@ html, body {
   z-index: 8;
   pointer-events: none;
 }
+.pve-token-3x3 {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 300% !important;
+  height: 300% !important;
+  z-index: 8;
+  pointer-events: none;
+}
 .pve-sprite {
   width: 100%;
   height: 100%;
@@ -987,7 +1012,12 @@ html, body {
   pointer-events: none;
   z-index: 9;
 }
-.is-boss-2x2-cell { background: rgba(220, 38, 38, 0.16); }
+.is-boss-2x2-cell,
+.is-boss-3x3-cell {
+  background: rgba(220, 38, 38, 0.24) !important;
+  border-color: rgba(255, 130, 130, 0.62) !important;
+  box-shadow: inset 0 0 10px rgba(255, 90, 90, 0.28);
+}
 
 /* Chỉnh hệ trang bị phe (Fix 2 Mục 3) */
 .inv-faction-bar {
@@ -1665,6 +1695,12 @@ html, body {
   transition: opacity 0.2s;
 }
 .combat-unit.is-size-2x2 { width: 22.22%; height: 25%; }
+.combat-unit.is-size-3x3 { width: 33.33%; height: 37.5%; }
+.combat-unit.is-size-2x2 .pve-token,
+.combat-unit.is-size-3x3 .pve-token {
+  width: 100%;
+  height: 100%;
+}
 .combat-unit.is-dead { opacity: 0; pointer-events: none; }
 .combat-unit.is-stealthed { opacity: 0.32; filter: blur(1px); }
 .combat-unit.is-petrified .combat-token { filter: grayscale(0.95) brightness(0.75); }
