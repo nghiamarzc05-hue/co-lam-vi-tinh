@@ -150,19 +150,15 @@
     // --- Vòng Quái (PvE) ---
     PVE_ROUNDS: [1, 5, 10, 15, 20, 25, 30],
     PVE_BOSS_ROUNDS: [5, 10, 15, 20, 25, 30],
-    // Ánh xạ sprite dự phòng cho Quái/Boss khi chưa có file sprites/<boss-id>.png riêng (Fix 2 Mục 2)
+    // Sprite riêng biệt cho 7 Quái/Boss ở các vòng 1, 5, 10, 15, 20, 25, 30
     PVE_MONSTER_SPRITE_FALLBACK: {
-      'slime-rung-lam': 'tinh-the-con',
-      'nhen-chua-sa-mac': 'nhen-sa-mac',
-      'ran-bien-sau': 'ran-chua-sa-mac',
-      'golem-bang-han': 'golem-han-tinh',
-      'rong-hoang-da': 'hac-long',
-      'quy-hon-mang': 'chua-te-hon-mang',
-      'co-than-lam-vi': 'vua-cu-nhan',
-      'mini-ran': 'ran-ho-mang',
-      'mini-golem': 'nguoi-pha-le',
-      'mini-rong': 'au-long',
-      'mini-quy': 'quy-nho-hon-mang',
+      'slime-rung-lam': 'slime-rung-lam',
+      'nhen-chua-sa-mac': 'nhen-chua-sa-mac',
+      'ran-bien-sau': 'ran-bien-sau',
+      'golem-bang-han': 'golem-bang-han',
+      'rong-hoang-da': 'rong-hoang-da',
+      'quy-hon-mang': 'quy-hon-mang',
+      'co-than-lam-vi': 'co-than-lam-vi',
     },
     PVE_WIN_GOLD: 3,
     PVE_BOSS_BONUS_GOLD: 5,
@@ -303,8 +299,8 @@
     DODGE_MAX_CAP: 0.60, // Trần né tối đa 60% (đề xuất của Út)
     CC_MIN_DURATION_SEC: 0.3, // Khống chế sau giảm làm tròn 0.1s, tối thiểu 0.3s (đề xuất của Út)
     BOSS_PICK_CHOICES: 3,
-    // Brief 9: bỏ vòng quái nhỏ V3 & V7 (chuyển thành PvP thường)
-    PVE_MINI_ROUNDS: [13, 17, 23, 27],
+    // Đã bỏ toàn bộ màn quái lẻ (13, 17, 23, 27) — Quái/Boss CHỈ nằm ở các vòng 1, 5, 10, 15, 20, 25, 30
+    PVE_MINI_ROUNDS: [],
     PVE_MINI_WIN_GOLD: 3,
     PVE_MINI_DROP_COUNT: 1,
     // Số món thường ngẫu nhiên rơi khi thắng từng vòng quái (Brief 9 Mục 5.2)

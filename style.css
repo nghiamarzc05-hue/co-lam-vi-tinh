@@ -936,37 +936,39 @@ html, body {
 
 .pve-token {
   position: relative;
-  width: 96%;
-  height: 96%;
-  border-radius: 9px;
-  background: radial-gradient(circle at 50% 55%, rgba(168, 85, 247, 0.45), rgba(30, 14, 68, 0.72));
-  border: 1.5px solid #C084FC;
+  width: 128%;
+  height: 128%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 60%, rgba(168, 85, 247, 0.36), transparent 72%);
+  border: none;
   display: flex;
   align-items: center;
   justify-content: center;
   text-align: center;
   overflow: visible;
+  z-index: 6;
 }
 .pve-token.is-boss {
-  background: radial-gradient(circle at 50% 50%, rgba(255, 90, 110, 0.48), rgba(68, 12, 30, 0.78));
-  border: 2px solid var(--gold);
-  box-shadow: 0 0 14px rgba(255, 90, 110, 0.75), inset 0 0 12px rgba(255, 201, 60, 0.32);
+  width: 156%;
+  height: 156%;
+  background: radial-gradient(circle at 50% 58%, rgba(255, 90, 110, 0.42), rgba(255, 201, 60, 0.16) 46%, transparent 74%);
+  border: none;
+  box-shadow: none;
 }
 .pve-token-2x2 {
   position: absolute;
-  left: 0;
-  top: 0;
-  width: 200%;
-  height: 200%;
+  left: -6%;
+  top: -6%;
+  width: 212% !important;
+  height: 212% !important;
   z-index: 8;
   pointer-events: none;
-  border-radius: 12px;
 }
 .pve-sprite {
-  width: 96%;
-  height: 96%;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
-  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.85));
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 8px rgba(255, 201, 60, 0.45));
   pointer-events: none;
 }
 .pve-name-pill {
