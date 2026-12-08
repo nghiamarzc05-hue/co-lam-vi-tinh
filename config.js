@@ -49,7 +49,7 @@
     },
 
     // --- Kinh tế & Vàng ---
-    START_GOLD: 5,
+    START_GOLD: 10,
     BASE_INCOME_PER_ROUND: 5,
     WIN_BONUS_GOLD: 1,
     STREAK_THRESHOLD: 3,
@@ -153,6 +153,7 @@
     // Sprite riêng biệt cho 7 Quái/Boss ở các vòng 1, 5, 10, 15, 20, 25, 30
     PVE_MONSTER_SPRITE_FALLBACK: {
       'slime-rung-lam': 'slime-rung-lam',
+      'slime-rung-lam-nho': 'slime-rung-lam',
       'nhen-chua-sa-mac': 'nhen-chua-sa-mac',
       'ran-bien-sau': 'ran-bien-sau',
       'golem-bang-han': 'golem-bang-han',

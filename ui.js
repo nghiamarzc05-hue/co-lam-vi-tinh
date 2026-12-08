@@ -566,7 +566,11 @@
   // Tạo token hiển thị Quái/Boss PvE có sprite thật & hỗ trợ cỡ lớn 2×2 (Fix 2 Mục 2)
   function getPveSpriteSrc(monsterId) {
     const map = CONFIG.PVE_MONSTER_SPRITE_FALLBACK || {};
-    const mapped = map[monsterId] || 'chua-te-hon-mang';
+    const idStr = String(monsterId || '');
+    const mapped =
+      map[idStr] ||
+      (idStr.endsWith('-nho') ? map[idStr.slice(0, -4)] : null) ||
+      'slime-rung-lam';
     return `${CONFIG.SPRITE_DIR || 'sprites/'}${mapped}.png`;
   }
 
@@ -2131,6 +2135,8 @@
           : u.isPveMonster
           ? u.isBoss
             ? 1.2
+            : String(u.unitId || '').endsWith('-nho')
+            ? 0.76
             : 1.0
           : CONFIG.STAR_DISPLAY_SCALE[u.star] || 1;
 
