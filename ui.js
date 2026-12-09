@@ -1715,13 +1715,16 @@
     els.unitInspector.classList.remove('hidden');
     els.unitInspector.innerHTML = `
       <div class="inspector-head">
-        <span class="inspector-name">${unit.name} (${inst.star}★)</span>
-        <div class="inspector-tags">
-          <span class="tag" style="color:${faction.color}">${faction.name}</span>
-          <span class="tag">${cls.name}</span>
-          <span class="tag" style="color:#fbbf24">${unit.cost} vàng</span>
-          <span class="tag">Bể còn: ${poolLeft}</span>
-          <span class="tag">Đồ: ${items.length}/${CONFIG.MAX_ITEMS_PER_UNIT}</span>
+        <div class="inspector-portrait" id="inspector-unit-portrait" style="--fac-color:${faction.color}"></div>
+        <div class="inspector-title-col">
+          <span class="inspector-name">${unit.name} (${inst.star}★)</span>
+          <div class="inspector-tags">
+            <span class="tag" style="color:${faction.color}">${faction.name}</span>
+            <span class="tag">${cls.name}</span>
+            <span class="tag" style="color:#fbbf24">${unit.cost} vàng</span>
+            <span class="tag">Bể còn: ${poolLeft}</span>
+            <span class="tag">Đồ: ${items.length}/${CONFIG.MAX_ITEMS_PER_UNIT}</span>
+          </div>
         </div>
       </div>
       <div class="inspector-stats">
@@ -1735,6 +1738,10 @@
       <div class="inspector-skill"><b>${unit.skillName}:</b> ${unit.skillDesc}</div>
       ${unit.passiveDesc ? `<div class="inspector-passive"><b>Nội tại:</b> ${unit.passiveDesc}</div>` : ''}
     `;
+    const portraitSlot = els.unitInspector.querySelector('#inspector-unit-portrait');
+    if (portraitSlot) {
+      createSpriteOrPlaceholder(unit, portraitSlot);
+    }
 
     if (items.length > 0) {
       const itemsWrap = document.createElement('div');

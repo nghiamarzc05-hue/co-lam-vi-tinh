@@ -898,6 +898,10 @@ html, body {
 }
 
 .board-stage.in-battle .board-grid { opacity: 0.55; pointer-events: none; }
+.board-stage.in-battle .board-grid .unit-token,
+.board-stage.in-battle .board-grid .pve-token {
+  display: none !important;
+}
 
 /* Unit Token trên bàn cờ — KHÔNG nền màu phẳng random, sprite to rõ */
 .unit-token {
@@ -1108,7 +1112,22 @@ body.is-practice-mode #unit-inspector {
   font-size: 11px;
   backdrop-filter: blur(8px);
 }
-.inspector-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 3px; }
+.inspector-head { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 4px; }
+.inspector-portrait {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  border: 1.5px solid color-mix(in srgb, var(--fac-color, #35C4FF) 65%, rgba(255, 255, 255, 0.25));
+  background: radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--fac-color, #35C4FF) 30%, rgba(12, 22, 48, 0.9)), rgba(8, 14, 30, 0.95));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 2px;
+}
+.inspector-portrait .unit-sprite { width: 100%; height: 100%; object-fit: contain; }
+.inspector-title-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .inspector-name { font-weight: 800; color: #FFF; }
 .inspector-stats { font-size: 10px; color: var(--muted); line-height: 1.35; }
 .inspector-items { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
