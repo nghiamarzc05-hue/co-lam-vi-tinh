@@ -535,13 +535,14 @@
     img.alt = unit.name;
     img.style.display = 'none';
 
-    const underscoreId = unit.id.replace(/-/g, '_');
-    const candidates = [`${CONFIG.SPRITE_DIR}${unit.id}.png`];
-    if (underscoreId !== unit.id) {
+    const spriteKey = unit.sprite || unit.id;
+    const underscoreId = spriteKey.replace(/-/g, '_');
+    const candidates = [`${CONFIG.SPRITE_DIR}${spriteKey}.png`];
+    if (underscoreId !== spriteKey) {
       candidates.push(`${CONFIG.SPRITE_DIR}${underscoreId}.png`);
     }
     if (CONFIG.SPRITE_FALLBACK_DIR) {
-      candidates.push(`${CONFIG.SPRITE_FALLBACK_DIR}${unit.id}.png`);
+      candidates.push(`${CONFIG.SPRITE_FALLBACK_DIR}${spriteKey}.png`);
     }
 
     let attempt = 0;

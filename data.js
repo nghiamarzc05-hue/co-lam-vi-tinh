@@ -343,6 +343,7 @@
     },
     {
       id: 'co-cu',
+      sprite: 'chien-co-thien-duong',
       name: 'Chiến Cơ Thiên Dương',
       faction: 'khoa-hoc',
       classId: 'thuat-si',
