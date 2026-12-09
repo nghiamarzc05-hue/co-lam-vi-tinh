@@ -1019,6 +1019,20 @@ html, body {
   box-shadow: inset 0 0 10px rgba(255, 90, 90, 0.28);
 }
 
+/* Ẩn HUD ván thường trong toàn bộ chế độ LUYỆN TẬP (cả dựng đội lẫn lúc đấu thử) */
+body.is-practice-mode .left-hud-panel .hud-hp-bar-track,
+body.is-practice-mode .left-hud-panel .hud-hp-sub,
+body.is-practice-mode .left-hud-panel .hud-section,
+body.is-practice-mode .right-inv-section,
+body.is-practice-mode .right-actions-section,
+body.is-practice-mode .bench-section,
+body.is-practice-mode #shop-section,
+body.is-practice-mode #synergy-detail-panel,
+body.is-practice-mode #faction-item-panel,
+body.is-practice-mode #unit-inspector {
+  display: none !important;
+}
+
 /* Chỉnh hệ trang bị phe (Fix 2 Mục 3) */
 .inv-faction-bar {
   margin-top: 4px;

@@ -28,6 +28,7 @@
   let pendingLobbyIsTournament = false;
   let lobbyRevealTimers = [];
   let lastTriggeredFourCostUltId = 0;
+  let inPracticeMode = false;
   let inPracticeBattle = false;
 
   function cacheDom() {
@@ -169,6 +170,7 @@
     els.btnTournamentExit = document.getElementById('btn-tournament-exit');
 
     els.practiceModal = document.getElementById('practice-modal');
+    els.practiceModalTitle = document.getElementById('practice-modal-title');
     els.btnPracticeExit = document.getElementById('btn-practice-exit');
     els.btnPracSidePlayer = document.getElementById('btn-prac-side-player');
     els.btnPracSideEnemy = document.getElementById('btn-prac-side-enemy');
@@ -1358,10 +1360,10 @@
 
     for (let r = 0; r < CONFIG.BOARD_ROWS_PER_SIDE; r++) {
       for (let c = 0; c < CONFIG.BOARD_COLS; c++) {
-        // Ô địch (trên): khi scouting thì để trống; bình thường hiện quái PvE
+        // Ô địch (trên): khi scouting hoặc ở LUYỆN TẬP thì để trống; bình thường hiện quái PvE
         const enemyCell = document.createElement('div');
         enemyCell.className = 'board-cell';
-        if (!isScouting && isPve && monster) {
+        if (!inPracticeMode && !isScouting && isPve && monster) {
           if (monster.sizeCells === 3 && r >= 0 && r <= 2 && c >= 3 && c <= 5) {
             enemyCell.classList.add('is-boss-3x3-cell');
             if (r === 0 && c === 3) {
@@ -1375,7 +1377,7 @@
           } else if ((monster.sizeCells || 1) === 1 && r === 2 && c === 4) {
             enemyCell.appendChild(createPveMonsterTokenEl(monster));
           }
-        } else if (!isScouting && isMiniPve && miniWave && r === 2 && (c === 2 || c === 4 || c === 6)) {
+        } else if (!inPracticeMode && !isScouting && isMiniPve && miniWave && r === 2 && (c === 2 || c === 4 || c === 6)) {
           enemyCell.appendChild(createPveMonsterTokenEl(miniWave));
         }
         els.boardEnemy.appendChild(enemyCell);
@@ -1386,7 +1388,7 @@
         playerCell.dataset.row = String(r);
         playerCell.dataset.col = String(c);
         if (isScouting) playerCell.classList.add('is-scout-readonly');
-        const playerInst = viewActor.board[r][c];
+        const playerInst = inPracticeMode ? null : viewActor.board[r][c];
         const isSelected =
           !isScouting &&
           s.selected &&
@@ -3061,7 +3063,21 @@
       }
     };
 
+    const setPracticeModeActive = (active) => {
+      inPracticeMode = Boolean(active);
+      document.body.classList.toggle('is-practice-mode', inPracticeMode);
+      if (inPracticeMode) {
+        if (els.shopSection) els.shopSection.classList.add('hidden');
+        if (els.synergyDetailPanel) els.synergyDetailPanel.classList.add('hidden');
+        if (els.factionItemPanel) els.factionItemPanel.classList.add('hidden');
+        if (els.unitInspector) els.unitInspector.classList.add('hidden');
+        if (Game.state) renderBoards();
+      }
+    };
+
     const startNewGame = (mode, customOpts = {}) => {
+      setPracticeModeActive(false);
+      inPracticeBattle = false;
       if (finishTimeoutId) {
         clearTimeout(finishTimeoutId);
         finishTimeoutId = null;
@@ -3300,7 +3316,19 @@
       clearLobbyTimers();
       pendingLobbyRoster = null;
       pendingLobbyIsTournament = false;
+      if (inPracticeBattle) {
+        if (finishTimeoutId) {
+          clearTimeout(finishTimeoutId);
+          finishTimeoutId = null;
+        }
+        Battle.stop();
+        if (els.boardStage) els.boardStage.classList.remove('in-battle', 'vfx-4cost-hit');
+        if (els.battleLayer) els.battleLayer.classList.add('hidden');
+        if (els.battleTimer) els.battleTimer.classList.add('hidden');
+        if (Game.state) Game.state.phase = 'prep';
+      }
       inPracticeBattle = false;
+      setPracticeModeActive(false);
       if (Tournament) Tournament.cancel();
       syncRankBadges();
       if (els.modeModal) els.modeModal.classList.add('hidden');
@@ -3805,6 +3833,16 @@
     };
 
     const renderPracticeModal = () => {
+      if (els.practiceModalTitle) {
+        const maxUnits = CONFIG.MAX_LEVEL || 9;
+        const pCount = countPracBoard(practiceState.playerBoard);
+        const eCount = countPracBoard(practiceState.enemyBoard);
+        const enemyPart =
+          practiceState.enemyMode === 'boss'
+            ? `Boss V${practiceState.bossRound}`
+            : `Đội địch ${eCount}/${maxUnits}`;
+        els.practiceModalTitle.textContent = `DỰNG ĐỘI LUYỆN TẬP (${DATA.UNITS.length} TƯỚNG • Đội mình ${pCount}/${maxUnits} • ${enemyPart})`;
+      }
       if (els.btnPracSidePlayer) els.btnPracSidePlayer.classList.toggle('is-active', practiceState.editingSide === 'player');
       if (els.btnPracSideEnemy) els.btnPracSideEnemy.classList.toggle('is-active', practiceState.editingSide === 'enemy');
       if (els.btnPracModeCustom) els.btnPracModeCustom.classList.toggle('is-active', practiceState.enemyMode === 'custom');
@@ -3907,6 +3945,7 @@
     };
 
     const openPracticeModal = () => {
+      setPracticeModeActive(true);
       refreshPracticePresetDropdown();
       if (els.selPracFactionFilter && els.selPracFactionFilter.options.length === 0) {
         const allOpt = document.createElement('option');
@@ -3936,6 +3975,7 @@
         return;
       }
 
+      setPracticeModeActive(true);
       inPracticeBattle = true;
       if (els.practiceModal) els.practiceModal.classList.add('hidden');
       Game.state.phase = 'battle';
